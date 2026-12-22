@@ -105,6 +105,7 @@ show_leftovers() {
   echo "Not reverted, please check:"
   echo "  - apt packages, other programs may need them: python3-venv, python3-pip, python3-dev,"
   echo "    python3-gpiozero, python3-lgpio, python3-rpi.gpio, git, wget, unzip, fonts-dejavu-core"
+  echo "    libopenjp2-7, libjpeg-dev, libfreetype-dev, libtiff6 or libtiff5-dev"
   if [ "${HAS_GUI}" -eq 1 ]; then
     echo "    and for the desktop: tmux, tasksel, xfce4, xfce4-terminal"
   fi
