@@ -283,6 +283,22 @@ class Bitmap(SpecialDriver):
         self.current_frame = (self.current_frame + 1) % self.maxfiles
 
 
+class Canvas(Bitmap):
+    """A Bitmap of any size that keeps its picture in memory and writes no files"""
+
+    def __init__(self, width, height):
+        super().__init__()
+        self.width, self.height = width, height
+        self.frame_buffer = Image.new('1', (width, height), self.white)
+
+    def draw(self, x, y, image):
+        self.frame_buffer.paste(image, box=(x, y))
+
+    def draw_multi(self, images):
+        for part in images:
+            self.draw(part["x"], part["y"], part["image"])
+
+
 class WaveshareEPD(DisplayDriver):
     """Base class for Waveshare displays with common code for all - the 'epdif.py'
     - 1.54" , 1.54" B , 1.54" C

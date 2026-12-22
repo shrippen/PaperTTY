@@ -22,7 +22,8 @@ import papertty.drivers.driver_it8951 as driver_it8951
 import papertty.drivers.drivers_4in2 as driver_4in2
 
 # checks of command line values and of the console devices
-from papertty import console, options
+from papertty import DEFAULT_FONT, console, options
+from papertty.preview import preview
 
 # for ioctl
 import fcntl
@@ -52,9 +53,6 @@ try:
     from vncdotool import api as vnc_api
 except ImportError:
     vnc_api = None
-# resource path
-RESOURCE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "resources")
-
 
 def font_text_size(font, text):
     """Return (width, height) for text using modern Pillow APIs."""
@@ -75,7 +73,7 @@ def font_text_width(font, text):
 
 class PaperTTY:
     """The main class - handles various settings and showing text on the display"""
-    defaultfont = os.path.join(RESOURCE_PATH, "tom-thumb.pil")
+    defaultfont = DEFAULT_FONT
     defaultsize = 8
     driver = None
     partial = None
@@ -168,6 +166,15 @@ class PaperTTY:
         if filter_fn:
             buff = [c for c in buff if filter_fn(c)]
         return buff
+
+    def fold_input(self, text, width, portrait):
+        """Fold text to `width` characters, by default as many as fit on the display"""
+        if width:
+            return self.fold(text, width)
+
+        font_width = font_text_width(self.font, 'M')
+        max_width = int((self.driver.width - 8) / font_width) if portrait else int(self.driver.height / font_width)
+        return self.fold(text, width=max_width)
 
     @staticmethod
     def img_diff(img1, img2):
@@ -1067,8 +1074,12 @@ class Settings:
     def __init__(self, **kwargs):
         self.args = kwargs
 
+    def get_tty(self):
+        """A PaperTTY whose display is not started"""
+        return PaperTTY(**self.args)
+
     def get_init_tty(self):
-        tty = PaperTTY(**self.args)
+        tty = self.get_tty()
         tty.init_display()
         return tty
 
@@ -1211,14 +1222,8 @@ def scrub(settings, size):
 
 
 @click.command()
-@click.option('--font', default=PaperTTY.defaultfont, callback=options.font, help='Path to a TrueType or PIL font',
-              show_default=True)
-@click.option('--size', 'fontsize', default=8, help='Font size', show_default=True)
-@click.option('--width', default=None, callback=options.width, help='Fit to width [default: display width / font width]')
-@click.option('--no-rotate', '--portrait', 'portrait', default=False, is_flag=True,
-              help='Render text along the native panel axes without rotating it 90 degrees (upstream: --portrait). On landscape-native panels like IT8951 this reads as landscape')
-@click.option('--nofold', default=False, is_flag=True, help="Don't fold the input", show_default=True)
-@click.option('--spacing', default='0', callback=options.spacing, help='Line spacing for the text, "auto" to automatically determine a good value', show_default=True)
+@options.text_look
+@options.folding
 @click.pass_obj
 def stdin(settings, font, fontsize, width, portrait, nofold, spacing):
     """Display standard input and leave it on screen"""
@@ -1228,12 +1233,7 @@ def stdin(settings, font, fontsize, width, portrait, nofold, spacing):
     ptty = settings.get_init_tty()
     text = sys.stdin.read()
     if not nofold:
-        if width:
-            text = ptty.fold(text, width)
-        else:
-            font_width = font_text_width(ptty.font, 'M')
-            max_width = int((ptty.driver.width - 8) / font_width) if portrait else int(ptty.driver.height / font_width)
-            text = ptty.fold(text, width=max_width)
+        text = ptty.fold_input(text, width, portrait)
     ptty.showtext(text, fill=ptty.driver.black, portrait=portrait)
 
 
@@ -1314,19 +1314,14 @@ def fb(settings, fb_num, rotate, invert, sleep, fullevery):
 
 @click.command()
 @click.option('--vcsa', default='/dev/vcsa1', help='Virtual console device (/dev/vcsa[1-63])', show_default=True)
-@click.option('--font', default=PaperTTY.defaultfont, callback=options.font, help='Path to a TrueType or PIL font', show_default=True)
-@click.option('--size', 'fontsize', default=8, help='Font size', show_default=True)
 @click.option('--noclear', default=False, is_flag=True, help='Leave display content on exit')
 @click.option('--nocursor', default=False, is_flag=True, help="(DEPRECATED, use --cursor=none instead) Don't draw the cursor")
 @click.option('--cursor', default='legacy', callback=options.cursor, help='Set cursor type. Valid values are default (underscore cursor at a sensible place), block (inverts colors at cursor), none (draws no cursor) or a number n (underscore cursor n pixels from the bottom)', show_default=False)
 @click.option('--sleep', default=0.1, callback=options.sleep, help='Minimum sleep between refreshes', show_default=True)
 @click.option('--rows', 'ttyrows', default=None, callback=options.tty_size, help='Set TTY rows (--cols required too)')
 @click.option('--cols', 'ttycols', default=None, callback=options.tty_size, help='Set TTY columns (--rows required too)')
-@click.option('--no-rotate', '--portrait', 'portrait', default=False, is_flag=True,
-              help='Render text along the native panel axes without rotating it 90 degrees (upstream: --portrait). On landscape-native panels like IT8951 this reads as landscape')
-@click.option('--flipx', default=False, is_flag=True, help='Flip X axis (EXPERIMENTAL/BROKEN)', show_default=False)
-@click.option('--flipy', default=False, is_flag=True, help='Flip Y axis (EXPERIMENTAL/BROKEN)', show_default=False)
-@click.option('--spacing', default='0', callback=options.spacing, help='Line spacing for the text, "auto" to automatically determine a good value', show_default=True)
+@options.text_look
+@options.flips
 @click.option('--scrub', 'apply_scrub', is_flag=True, default=False, help='Apply scrub when starting up',
               show_default=True)
 @click.option('--autofit', is_flag=True, default=False, help='Autofit terminal size to font size', show_default=True)
@@ -1506,36 +1501,20 @@ def terminal(settings, vcsa, font, fontsize, noclear, nocursor, cursor, sleep, t
             oldbuff = ''
             flags['scrub_requested'] = False
             
-        with open(vcsa, 'rb') as f:
-            with open(vcsudev, 'rb') as vcsu:
-                # read the first 4 bytes to get the console attributes
-                attributes = f.read(4)
-                rows, cols, x, y = list(map(ord, struct.unpack('cccc', attributes)))
-
-                # read from the text buffer 
-                buff = vcsu.read()
-                if character_width == 4:
-                    # work around weird bug
-                    buff = buff.replace(b'\x20\x20\x20\x20', b'\x20\x00\x00\x00')
-                # find character under cursor (in case using a non-fixed width font)
-                char_under_cursor = buff[character_width * (y * rows + x):character_width * (y * rows + x + 1)]
-                encoding = 'utf_32' if character_width == 4 else ptty.encoding
-                cursor = (x, y, char_under_cursor.decode(encoding, 'ignore'))
-                # add newlines per column count
-                buff = ''.join([r.decode(encoding, 'replace') + '\n' for r in ptty.split(buff, cols * character_width)])
-                # do something only if content has changed or cursor was moved
-                if buff != oldbuff or cursor != oldcursor:
-                    # show new content
-                    oldimage = ptty.showtext(buff, fill=ptty.black, cursor=cursor if not nocursor else None,
-                                            oldimage=oldimage,
-                                            oldtext=oldbuff,
-                                            oldcursor=oldcursor,
-                                            **textargs)
-                    oldbuff = buff
-                    oldcursor = cursor
-                else:
-                    # delay before next update check
-                    time.sleep(float(sleep))
+        buff, cursor = console.read_console(vcsa, vcsudev, character_width, ptty.encoding)
+        # do something only if content has changed or cursor was moved
+        if buff != oldbuff or cursor != oldcursor:
+            # show new content
+            oldimage = ptty.showtext(buff, fill=ptty.black, cursor=cursor if not nocursor else None,
+                                    oldimage=oldimage,
+                                    oldtext=oldbuff,
+                                    oldcursor=oldcursor,
+                                    **textargs)
+            oldbuff = buff
+            oldcursor = cursor
+        else:
+            # delay before next update check
+            time.sleep(float(sleep))
 
 
 # add all the CLI commands
@@ -1546,6 +1525,7 @@ cli.add_command(image)
 cli.add_command(vnc)
 cli.add_command(fb)
 cli.add_command(list_drivers)
+cli.add_command(preview)
 
 
 if __name__ == '__main__':

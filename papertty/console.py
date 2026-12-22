@@ -1,5 +1,6 @@
-"""The virtual console: check its devices."""
+"""The virtual console: check its devices, read its content and cursor."""
 import os
+import struct
 
 VCSA_MAJOR = 7
 TTY_MAJOR = 4
@@ -36,3 +37,30 @@ def valid_vcsa(vcsa, tty):
     if not os.access(tty, os.W_OK):
         print("No write access to {} so cannot set terminal size, maybe run with sudo?".format(tty))
     return True
+
+
+def read_console(vcsa, vcsudev, character_width, encoding):
+    """Return the text of a console, a line per row, and its cursor (x, y, character).
+
+    vcsudev is /dev/vcsu* (character_width 4, UTF-32) or /dev/vcs* (1, `encoding`).
+    """
+    with open(vcsa, 'rb') as f:
+        with open(vcsudev, 'rb') as vcsu:
+            # read the first 4 bytes to get the console attributes
+            attributes = f.read(4)
+            rows, cols, x, y = list(map(ord, struct.unpack('cccc', attributes)))
+
+            # read from the text buffer
+            buff = vcsu.read()
+
+    if character_width == 4:
+        # work around weird bug
+        buff = buff.replace(b'\x20\x20\x20\x20', b'\x20\x00\x00\x00')
+        encoding = 'utf_32'
+    # find character under cursor (in case using a non-fixed width font)
+    char_under_cursor = buff[character_width * (y * rows + x):character_width * (y * rows + x + 1)]
+    cursor = (x, y, char_under_cursor.decode(encoding, 'ignore'))
+    # add newlines per column count
+    line = cols * character_width
+    text = ''.join([buff[i:i + line].decode(encoding, 'replace') + '\n' for i in range(0, len(buff), line)])
+    return text, cursor

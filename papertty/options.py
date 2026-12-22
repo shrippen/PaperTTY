@@ -1,4 +1,5 @@
-"""Checks of command line values: a wrong one is refused before the display starts."""
+"""Checks of command line values: a wrong one is refused before the display starts.
+Below them, the options several commands share."""
 import codecs
 import math
 import sys
@@ -6,6 +7,8 @@ from io import BytesIO
 
 import click
 from PIL import Image, ImageColor
+
+from papertty import DEFAULT_FONT
 
 CURSOR_NAMES = ('legacy', 'default', 'block', 'none')
 MAX_MHZ = 1000
@@ -116,3 +119,31 @@ def check_fb(fb_num):
         raise click.BadParameter(
             "{}. Choose an existing /dev/fbX; without rights, run with sudo or add the user to group video".format(error),
             param_hint="'--fb-num'")
+
+
+def together(*options):
+    """Several options as one decorator, listed in --help in this order"""
+    def decorate(command):
+        for option in reversed(options):
+            command = option(command)
+        return command
+    return decorate
+
+
+text_look = together(
+    click.option('--font', default=DEFAULT_FONT, callback=font, help='Path to a TrueType or PIL font', show_default=True),
+    click.option('--size', 'fontsize', default=8, help='Font size', show_default=True),
+    click.option('--no-rotate', '--portrait', 'portrait', default=False, is_flag=True,
+                 help='Render text along the native panel axes without rotating it 90 degrees (upstream: --portrait). On landscape-native panels like IT8951 this reads as landscape'),
+    click.option('--spacing', default='0', callback=spacing, help='Line spacing for the text, "auto" to automatically determine a good value', show_default=True),
+)
+
+folding = together(
+    click.option('--width', default=None, callback=width, help='Fit to width [default: display width / font width]'),
+    click.option('--nofold', default=False, is_flag=True, help="Don't fold the input", show_default=True),
+)
+
+flips = together(
+    click.option('--flipx', default=False, is_flag=True, help='Flip X axis (EXPERIMENTAL/BROKEN)', show_default=False),
+    click.option('--flipy', default=False, is_flag=True, help='Flip Y axis (EXPERIMENTAL/BROKEN)', show_default=False),
+)
