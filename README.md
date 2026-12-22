@@ -121,6 +121,9 @@ python3 -m venv --system-site-packages .venv
 source .venv/bin/activate
 pip install -e .
 pip install -e '.[vnc,lgpio,usb]'   # optional
+
+pip install -e '.[test]'
+python -m pytest                    # needs no display
 ```
 
 ## How it works

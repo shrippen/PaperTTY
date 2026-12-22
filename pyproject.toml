@@ -28,6 +28,8 @@ lgpio = ["lgpio>=0.2.2.0"]
 usb = ["pyusb>=1.2.1"]
 # Remote GPIO via pigpio (papertty-init simple.sh).
 pigpio = ["pigpio>=1.78"]
+# Runs the tests: python -m pytest
+test = ["pytest>=8"]
 all = [
     "papertty[vnc,rpi-gpio,lgpio,usb,pigpio]",
 ]

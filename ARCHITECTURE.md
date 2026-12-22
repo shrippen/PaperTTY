@@ -27,6 +27,7 @@ structure is inherited.
 | `install/` | The installers for a Raspberry Pi (minimal, console, desktop) and what they share. |
 | `demo/` | A made-up terminal session rendered with the `Bitmap` driver, for screenshots. Not in a release archive. |
 | `wiki/`, `docs/`, `pics/` | One page per display; the landing page; photos. |
+| `tests/` | Tests that need no display; `conftest.py` stands in for SPI and GPIO. |
 | `scripts/`, `tools/` | Release notes; the structure check (synced copy). |
 
 ## Layers
@@ -82,8 +83,6 @@ structure is inherited.
 - `papertty.py` holds all parts of the program in one file of 1557 lines; `terminal`
   alone checks options, handles signals, runs the menu, reads the console and redraws
   (`AUDIT.md`, findings 7 and 10).
-- Two driver families do not take the common start settings; five drivers crash at start
-  (`AUDIT.md`, finding 1; a bug).
 - The loops for VNC and framebuffer are copies (`AUDIT.md`, finding 6).
 - Turning an image into display bytes is built eight times (`AUDIT.md`, finding 8).
 - The drivers stand in four families named after their history, each with its own base
@@ -102,4 +101,4 @@ structure is inherited.
   finding 4).
 - The installers write their own start script and service; the ones in the package are
   unused (`AUDIT.md`, finding 3).
-- There are no tests (`AUDIT.md`, finding 5).
+- Only the start of the drivers is tested, not the text renderer (`AUDIT.md`, finding 5).
