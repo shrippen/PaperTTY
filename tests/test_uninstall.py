@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 INSTALL_DIR = Path(__file__).resolve().parent.parent / "install"
+RESOURCES = INSTALL_DIR.parent / "papertty" / "resources"
 # The script refuses root, so root runs it as this user.
 NOBODY = 65534
 # The latin-1 byte makes grep take the crontab for a binary file.
@@ -71,6 +72,8 @@ def uninstall(root, answer, script_dir="clone"):
     """Run a copy of install/ from root/script_dir, typing answer."""
     copy = root / script_dir / "install"
     shutil.copytree(INSTALL_DIR, copy)
+    # common.sh may refer to it
+    shutil.copytree(RESOURCES, copy.parent / "papertty" / "resources")
 
     user = {}
     if os.geteuid() == 0:
