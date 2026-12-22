@@ -1370,6 +1370,18 @@ def terminal(settings, vcsa, font, fontsize, noclear, nocursor, cursor, sleep, t
 
     # not started yet: a wrong console must not make the display flash on every restart of the service
     ptty = PaperTTY(**settings.args)
+    if (ttyrows is None) != (ttycols is None):
+        ptty.error("You must define both --rows and --cols to change terminal size.")
+    if not ptty.valid_vcsa(vcsa):
+        sys.exit(1)
+    resize = autofit or ttyrows is not None
+    if resize and not os.access(ptty.ttydev(vcsa), os.W_OK):
+        ptty.error("No write access to {} to set the terminal size - run with sudo".format(ptty.ttydev(vcsa)))
+
+    # before the signal handlers: Ctrl-C must end a start that hangs
+    ptty.init_display()
+    if apply_scrub:
+        ptty.driver.scrub()
     oldbuff = ''
     oldimage = None
     oldcursor = None
@@ -1398,143 +1410,132 @@ def terminal(settings, vcsa, font, fontsize, noclear, nocursor, cursor, sleep, t
     # group the various params for readability
     textargs = {'portrait': portrait, 'flipx': flipx, 'flipy': flipy}
 
-    if (ttyrows is None) != (ttycols is None):
-        ptty.error("You must define both --rows and --cols to change terminal size.")
-    if ptty.valid_vcsa(vcsa):
-        resize = autofit or ttyrows is not None
-        if resize and not os.access(ptty.ttydev(vcsa), os.W_OK):
-            ptty.error("No write access to {} to set the terminal size - run with sudo".format(ptty.ttydev(vcsa)))
-        ptty.init_display()
-        if apply_scrub:
-            ptty.driver.scrub()
-        if ttyrows is not None:
-            ptty.set_tty_size(ptty.ttydev(vcsa), ttyrows, ttycols)
-        else:
-            # if size not specified manually, see if autofit was requested
-            if autofit:
-                max_dim = ptty.fit(portrait)
-                print("Automatic resize of TTY to {} rows, {} columns".format(max_dim[1], max_dim[0]))
-                ptty.set_tty_size(ptty.ttydev(vcsa), max_dim[1], max_dim[0])
-        if interactive:
-            print("Started displaying {}, minimum update interval {} s, open menu with Ctrl-C".format(vcsa, sleep))
-        else:
-            print("Started displaying {}, minimum update interval {} s, exit with Ctrl-C".format(vcsa, sleep))
-        character_width, vcsudev = ptty.vcsudev(vcsa)
-        while True:
-            if flags['show_menu']:
-                flags['show_menu'] = False
-                print()
-                print('Rendering paused. Enter')
-                print('    (f) to change font,')
-                print('    (s) to change spacing,')
-                if ptty.is_truetype:
-                    print('    (h) to change font size,')
-                print('    (c) to scrub,')
-                print('    (i) reinitialize display,')
-                print('    (r) do a full refresh,')
-                print('    (x) to exit,')
-                print('    anything else to continue.')
-                print('Command line arguments for current settings:\n    --font {} --size {} --spacing {}'.format(ptty.fontfile, ptty.fontsize, ptty.spacing))
-
-                ch = sys.stdin.readline().strip()
-                if ch == 'x':
-                    if not noclear:
-                        ptty.showtext(oldbuff, fill=ptty.white, **textargs)
-                    sys.exit(0)
-                elif ch == 'f':
-                    print('Current font: {}'.format(ptty.fontfile))
-                    new_font = click.prompt('Enter new font (leave empty to abort)', default='', show_default=False)
-                    if new_font:
-                        ptty.spacing = spacing
-                        ptty.font = ptty.load_font(new_font, keep_if_not_found=True)
-                        if autofit:
-                            max_dim = ptty.fit(portrait)
-                            print("Automatic resize of TTY to {} rows, {} columns".format(max_dim[1], max_dim[0]))
-                            ptty.set_tty_size(ptty.ttydev(vcsa), max_dim[1], max_dim[0])
-                        oldbuff = None
-                    else:
-                        print('Font not changed')
-                elif ch == 's':
-                    print('Current spacing: {}'.format(ptty.spacing))
-                    new_spacing = click.prompt('Enter new spacing (leave empty to abort)', default='empty', type=int, show_default=False)
-                    if new_spacing != 'empty':
-                        ptty.spacing = new_spacing
-                        ptty.recalculate_font(ptty.font)
-                        if autofit:
-                            max_dim = ptty.fit(portrait)
-                            print("Automatic resize of TTY to {} rows, {} columns".format(max_dim[1], max_dim[0]))
-                            ptty.set_tty_size(ptty.ttydev(vcsa), max_dim[1], max_dim[0])
-                        oldbuff = None
-                    else:
-                        print('Spacing not changed')
-                elif ch == 'h' and ptty.is_truetype:
-                    print('Current font size: {}'.format(ptty.fontsize))
-                    new_fontsize = click.prompt('Enter new font size (leave empty to abort)', default='empty', type=int, show_default=False)
-                    if new_fontsize != 'empty':
-                        ptty.fontsize = new_fontsize
-                        ptty.spacing = spacing
-                        ptty.font = ptty.load_font(path=None)
-                        if autofit:
-                            max_dim = ptty.fit(portrait)
-                            print("Automatic resize of TTY to {} rows, {} columns".format(max_dim[1], max_dim[0]))
-                            ptty.set_tty_size(ptty.ttydev(vcsa), max_dim[1], max_dim[0])
-                        oldbuff = None
-                    else:
-                        print('Font size not changed')
-                elif ch == 'c':
-                    flags['scrub_requested'] = True
-                elif ch == 'i':
-                    ptty.clear()
-                    oldimage = None
-                    oldbuff = None
-                elif ch == 'r':
-                    if oldimage:
-                        ptty.driver.reset()
-                        ptty.driver.init(partial=False, vcom=self.vcom, enable_a2=self.enable_a2, enable_1bpp=self.enable_1bpp, mhz=self.mhz)
-                        ptty.driver.draw(0, 0, oldimage)
-                        ptty.driver.reset()
-                        ptty.driver.init(partial=ptty.partial, vcom=self.vcom, enable_a2=self.enable_a2, enable_1bpp=self.enable_1bpp, mhz=self.mhz)
-
-            # if user or SIGUSR1 toggled the scrub flag, scrub display and start with a fresh image
-            if flags['scrub_requested']:
-                ptty.driver.scrub()
-                # clear old image and buffer and restore flag
-                oldimage = None
-                oldbuff = ''
-                flags['scrub_requested'] = False
-            
-            with open(vcsa, 'rb') as f:
-                with open(vcsudev, 'rb') as vcsu:
-                    # read the first 4 bytes to get the console attributes
-                    attributes = f.read(4)
-                    rows, cols, x, y = list(map(ord, struct.unpack('cccc', attributes)))
-
-                    # read from the text buffer 
-                    buff = vcsu.read()
-                    if character_width == 4:
-                        # work around weird bug
-                        buff = buff.replace(b'\x20\x20\x20\x20', b'\x20\x00\x00\x00')
-                    # find character under cursor (in case using a non-fixed width font)
-                    char_under_cursor = buff[character_width * (y * rows + x):character_width * (y * rows + x + 1)]
-                    encoding = 'utf_32' if character_width == 4 else ptty.encoding
-                    cursor = (x, y, char_under_cursor.decode(encoding, 'ignore'))
-                    # add newlines per column count
-                    buff = ''.join([r.decode(encoding, 'replace') + '\n' for r in ptty.split(buff, cols * character_width)])
-                    # do something only if content has changed or cursor was moved
-                    if buff != oldbuff or cursor != oldcursor:
-                        # show new content
-                        oldimage = ptty.showtext(buff, fill=ptty.black, cursor=cursor if not nocursor else None,
-                                                oldimage=oldimage,
-                                                oldtext=oldbuff,
-                                                oldcursor=oldcursor,
-                                                **textargs)
-                        oldbuff = buff
-                        oldcursor = cursor
-                    else:
-                        # delay before next update check
-                        time.sleep(float(sleep))
+    if ttyrows is not None:
+        ptty.set_tty_size(ptty.ttydev(vcsa), ttyrows, ttycols)
     else:
-        sys.exit(1)
+        # if size not specified manually, see if autofit was requested
+        if autofit:
+            max_dim = ptty.fit(portrait)
+            print("Automatic resize of TTY to {} rows, {} columns".format(max_dim[1], max_dim[0]))
+            ptty.set_tty_size(ptty.ttydev(vcsa), max_dim[1], max_dim[0])
+    if interactive:
+        print("Started displaying {}, minimum update interval {} s, open menu with Ctrl-C".format(vcsa, sleep))
+    else:
+        print("Started displaying {}, minimum update interval {} s, exit with Ctrl-C".format(vcsa, sleep))
+    character_width, vcsudev = ptty.vcsudev(vcsa)
+    while True:
+        if flags['show_menu']:
+            flags['show_menu'] = False
+            print()
+            print('Rendering paused. Enter')
+            print('    (f) to change font,')
+            print('    (s) to change spacing,')
+            if ptty.is_truetype:
+                print('    (h) to change font size,')
+            print('    (c) to scrub,')
+            print('    (i) reinitialize display,')
+            print('    (r) do a full refresh,')
+            print('    (x) to exit,')
+            print('    anything else to continue.')
+            print('Command line arguments for current settings:\n    --font {} --size {} --spacing {}'.format(ptty.fontfile, ptty.fontsize, ptty.spacing))
+
+            ch = sys.stdin.readline().strip()
+            if ch == 'x':
+                if not noclear:
+                    ptty.showtext(oldbuff, fill=ptty.white, **textargs)
+                sys.exit(0)
+            elif ch == 'f':
+                print('Current font: {}'.format(ptty.fontfile))
+                new_font = click.prompt('Enter new font (leave empty to abort)', default='', show_default=False)
+                if new_font:
+                    ptty.spacing = spacing
+                    ptty.font = ptty.load_font(new_font, keep_if_not_found=True)
+                    if autofit:
+                        max_dim = ptty.fit(portrait)
+                        print("Automatic resize of TTY to {} rows, {} columns".format(max_dim[1], max_dim[0]))
+                        ptty.set_tty_size(ptty.ttydev(vcsa), max_dim[1], max_dim[0])
+                    oldbuff = None
+                else:
+                    print('Font not changed')
+            elif ch == 's':
+                print('Current spacing: {}'.format(ptty.spacing))
+                new_spacing = click.prompt('Enter new spacing (leave empty to abort)', default='empty', type=int, show_default=False)
+                if new_spacing != 'empty':
+                    ptty.spacing = new_spacing
+                    ptty.recalculate_font(ptty.font)
+                    if autofit:
+                        max_dim = ptty.fit(portrait)
+                        print("Automatic resize of TTY to {} rows, {} columns".format(max_dim[1], max_dim[0]))
+                        ptty.set_tty_size(ptty.ttydev(vcsa), max_dim[1], max_dim[0])
+                    oldbuff = None
+                else:
+                    print('Spacing not changed')
+            elif ch == 'h' and ptty.is_truetype:
+                print('Current font size: {}'.format(ptty.fontsize))
+                new_fontsize = click.prompt('Enter new font size (leave empty to abort)', default='empty', type=int, show_default=False)
+                if new_fontsize != 'empty':
+                    ptty.fontsize = new_fontsize
+                    ptty.spacing = spacing
+                    ptty.font = ptty.load_font(path=None)
+                    if autofit:
+                        max_dim = ptty.fit(portrait)
+                        print("Automatic resize of TTY to {} rows, {} columns".format(max_dim[1], max_dim[0]))
+                        ptty.set_tty_size(ptty.ttydev(vcsa), max_dim[1], max_dim[0])
+                    oldbuff = None
+                else:
+                    print('Font size not changed')
+            elif ch == 'c':
+                flags['scrub_requested'] = True
+            elif ch == 'i':
+                ptty.clear()
+                oldimage = None
+                oldbuff = None
+            elif ch == 'r':
+                if oldimage:
+                    ptty.driver.reset()
+                    ptty.driver.init(partial=False, vcom=self.vcom, enable_a2=self.enable_a2, enable_1bpp=self.enable_1bpp, mhz=self.mhz)
+                    ptty.driver.draw(0, 0, oldimage)
+                    ptty.driver.reset()
+                    ptty.driver.init(partial=ptty.partial, vcom=self.vcom, enable_a2=self.enable_a2, enable_1bpp=self.enable_1bpp, mhz=self.mhz)
+
+        # if user or SIGUSR1 toggled the scrub flag, scrub display and start with a fresh image
+        if flags['scrub_requested']:
+            ptty.driver.scrub()
+            # clear old image and buffer and restore flag
+            oldimage = None
+            oldbuff = ''
+            flags['scrub_requested'] = False
+            
+        with open(vcsa, 'rb') as f:
+            with open(vcsudev, 'rb') as vcsu:
+                # read the first 4 bytes to get the console attributes
+                attributes = f.read(4)
+                rows, cols, x, y = list(map(ord, struct.unpack('cccc', attributes)))
+
+                # read from the text buffer 
+                buff = vcsu.read()
+                if character_width == 4:
+                    # work around weird bug
+                    buff = buff.replace(b'\x20\x20\x20\x20', b'\x20\x00\x00\x00')
+                # find character under cursor (in case using a non-fixed width font)
+                char_under_cursor = buff[character_width * (y * rows + x):character_width * (y * rows + x + 1)]
+                encoding = 'utf_32' if character_width == 4 else ptty.encoding
+                cursor = (x, y, char_under_cursor.decode(encoding, 'ignore'))
+                # add newlines per column count
+                buff = ''.join([r.decode(encoding, 'replace') + '\n' for r in ptty.split(buff, cols * character_width)])
+                # do something only if content has changed or cursor was moved
+                if buff != oldbuff or cursor != oldcursor:
+                    # show new content
+                    oldimage = ptty.showtext(buff, fill=ptty.black, cursor=cursor if not nocursor else None,
+                                            oldimage=oldimage,
+                                            oldtext=oldbuff,
+                                            oldcursor=oldcursor,
+                                            **textargs)
+                    oldbuff = buff
+                    oldcursor = cursor
+                else:
+                    # delay before next update check
+                    time.sleep(float(sleep))
 
 
 # add all the CLI commands

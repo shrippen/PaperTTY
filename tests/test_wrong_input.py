@@ -1,6 +1,8 @@
 """A wrong input ends the program with a message, never with a traceback."""
 import builtins
 import os
+import signal
+import sys
 from types import SimpleNamespace
 
 import pytest
@@ -9,9 +11,11 @@ from PIL import Image
 
 from papertty import console as tty_console
 from papertty import papertty
+from papertty.drivers.drivers_base import Dummy
 from papertty.papertty import PaperTTY, cli
 
 VCSA, TTY = "/dev/vcsa1", "/dev/tty1"
+LAST_VCSA = "/dev/vcsa63"
 
 
 @pytest.fixture
@@ -118,6 +122,14 @@ def test_truetype_size_zero(command, truetype, started):
     assert started == []
 
 
+def test_image_bomb(started, picture, monkeypatch):
+    """Pillow refuses pictures of far too many pixels."""
+    monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 100)
+
+    assert_refused(run(["image", "--image", picture]), ["--image", "exceeds limit"])
+    assert started == []
+
+
 def test_image_too_large(fake_hardware, picture):
     """The size of some displays is only known after their start."""
     result = run(["image", "--image", "PICTURE", "--no-resize"], picture)
@@ -129,7 +141,7 @@ def test_image_too_large(fake_hardware, picture):
 def devices(monkeypatch):
     """/dev/vcsa1 and /dev/tty1 as they look to a user; set the errors to take rights away."""
     errors = SimpleNamespace(stat=None, open=None, access=True)
-    numbers = {VCSA: (7, 129), TTY: (4, 1)}
+    numbers = {VCSA: (7, 129), TTY: (4, 1), LAST_VCSA: (7, 191), "/dev/tty63": (4, 63)}
     real_stat, real_open = os.stat, builtins.open
 
     def stat(path, *args, **kwargs):
@@ -140,7 +152,7 @@ def devices(monkeypatch):
         return SimpleNamespace(st_rdev=os.makedev(*numbers[path]))
 
     def opened(path, *args, **kwargs):
-        if path != VCSA:
+        if path not in (VCSA, LAST_VCSA):
             return real_open(path, *args, **kwargs)
         if errors.open:
             raise errors.open
@@ -174,8 +186,29 @@ def test_resize_without_rights(resize, devices, started):
     assert started == []
 
 
-def test_vcsa_reaches_display(devices, started):
-    run(["terminal"])
+def test_ctrl_c_ends_the_start(devices, monkeypatch):
+    """A display that never gets ready hangs: Ctrl-C must end the program, not wait for the menu."""
+    handlers = []
+
+    def note(*args, **kwargs):
+        handlers.append(signal.getsignal(signal.SIGINT))
+
+    monkeypatch.setattr(PaperTTY, "init_display", note)
+    monkeypatch.setattr(Dummy, "scrub", note)
+    # ends the command after the start
+    monkeypatch.setattr(PaperTTY, "vcsudev", lambda self, vcsa: sys.exit())
+
+    before = {sig: signal.getsignal(sig) for sig in (signal.SIGINT, signal.SIGUSR1)}
+    run(["terminal", "--interactive", "--scrub"])
+    for sig, handler in before.items():
+        signal.signal(sig, handler)
+
+    assert handlers == [before[signal.SIGINT]] * 2
+
+
+@pytest.mark.parametrize("vcsa", [VCSA, LAST_VCSA])
+def test_vcsa_reaches_display(vcsa, devices, started):
+    run(["terminal", "--vcsa", vcsa])
 
     assert len(started) == 1
 

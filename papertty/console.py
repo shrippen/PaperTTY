@@ -3,8 +3,8 @@ import os
 
 VCSA_MAJOR = 7
 TTY_MAJOR = 4
-VCSA_MINORS = range(128, 191)
-TTY_MINORS = range(1, 63)
+VCSA_MINORS = range(128, 192)
+TTY_MINORS = range(1, 64)
 
 REMEDY = "use --vcsa /dev/vcsa[1-63] and run with sudo or add the user to group tty"
 

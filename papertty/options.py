@@ -98,6 +98,8 @@ def read_image(location):
             image = Image.open(location)
         # decode now: a broken file must not fail after the display started
         image.load()
+    except Image.DecompressionBombError as error:
+        raise click.BadParameter(str(error), param_hint="'--image'")
     except OSError as error:
         source, reason = location or 'stdin', error.strerror or "not an image Pillow can read"
         raise click.BadParameter("cannot read an image from {}: {}".format(source, reason), param_hint="'--image'")
