@@ -135,6 +135,10 @@ class GPIO:
     def setup(pin, ioType):
         backend = GPIO._ensure_backend()
         if backend == "gpiozero":
+            # A second init() sets the pins up again: gpiozero wants them closed first
+            if str(pin) in GPIO.pins:
+                GPIO.pins[str(pin)].close()
+
             try:
                 if ioType == GPIO.OUT:
                     GPIO.pins[str(pin)] = OutputDevice(pin)
