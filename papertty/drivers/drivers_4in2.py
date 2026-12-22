@@ -17,7 +17,7 @@
 
 from PIL import Image
 
-from papertty.drivers.drivers_base import GPIO
+from papertty.drivers.drivers_base import GPIO, image_to_bytes
 from papertty.drivers.drivers_consts import EPD4in2const
 from papertty.drivers.drivers_partial import WavesharePartial
 
@@ -259,20 +259,10 @@ class EPD4in2(WavesharePartial, EPD4in2const):
     def set_frame_buffer(self, x, y, image):
         """Updates self.frame_buffer with image at (x, y)"""
 
-        image_monocolor = image.convert('1')
-        imwidth, imheight = image_monocolor.size
-        pixels = image_monocolor.load()
-
-        for j in range(imheight):
-            idxj = (y + j) * self.width // 8
-            for i in range(imwidth):
-                idiv, irem = divmod(x + i, 8)
-                mask = 0b10000000 >> irem
-                idxi = idiv
-                if pixels[i, j] != 0:
-                    self.frame_buffer[idxi + idxj] |= mask
-                else:
-                    self.frame_buffer[idxi + idxj] &= ~mask
+        # Paste into the buffered frame and pack it again; x needs no byte alignment.
+        frame = Image.frombytes('1', (self.width, self.height), bytes(self.frame_buffer))
+        frame.paste(image.convert('1'), (x, y))
+        self.frame_buffer[:] = image_to_bytes(frame)
 
     def draw(self, x, y, image):
         """replace a particular area on the display with an image"""

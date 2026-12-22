@@ -14,6 +14,7 @@
 #     You should have received a copy of the GNU General Public License
 #     along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+from papertty.drivers.drivers_base import Bits, image_to_bytes
 from papertty.drivers.drivers_full import WaveshareFull
 
 from PIL import Image
@@ -303,12 +304,8 @@ class EPD7in5b_V2(WaveshareColor):
                 # return a blank buffer
             return [0x00] * (int(self.width/8) * self.height)
 
-        buf = bytearray(img.tobytes('raw'))
-            # The bytes need to be inverted, because in the PIL world 0=black and 1=white, but
-            # in the e-paper world 0=white and 1=black.
-        for i in range(len(buf)):
-            buf[i] ^= 0xFF
-        return buf
+        # In the PIL world 0=black and 1=white, in the e-paper world it is the other way round.
+        return image_to_bytes(img, Bits.INVERTED)
 
     def display_frame(self, frame_buffer, *args):
         frame_buffer_red = args[0] if args else None
