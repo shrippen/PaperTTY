@@ -58,7 +58,7 @@ Typical HAT wiring (BCM): RST 17, DC 25, CS 8, BUSY 24, SPI0. Enable SPI (`raspi
 | [`install/cli.sh`](install/cli.sh) | **Raspberry Pi OS Lite** — SPI, optional console autologin, fonts, panel/GPIO prompts, systemd **or** crontab |
 | [`install/gui.sh`](install/gui.sh) | **Raspberry Pi OS desktop** — XFCE autologin, tty1 or tmux |
 | [`install/simple.sh`](install/simple.sh) | Venv only — no boot/SPI changes |
-| [`install/uninstall.sh`](install/uninstall.sh) | Undo the installers; after a one-liner: `bash ~/.local/share/papertty/src/install/uninstall.sh` |
+| [`install/uninstall.sh`](install/uninstall.sh) | Undo the installers; after a one-liner, run it from a fresh clone |
 
 Paths (papertty-init compatible):
 

@@ -80,9 +80,10 @@ remove_unit() {
 }
 
 # Keep all other lines; drop the crontab if none are left.
+# grep -a: a byte that is no UTF-8 would make it drop foreign lines.
 remove_cron_lines() {
   local rest
-  rest="$(crontab -l | grep -vF "${CRON_MARK}" || true)"
+  rest="$(crontab -l | grep -avF "${CRON_MARK}" || true)"
   if [ -z "${rest}" ]; then
     crontab -r
     return 0
@@ -102,7 +103,11 @@ show_leftovers() {
 
   echo ""
   echo "Not reverted, please check:"
-  echo "  - apt packages installed by the installer (apt-get remove)"
+  echo "  - apt packages, other programs may need them: python3-venv, python3-pip, python3-dev,"
+  echo "    python3-gpiozero, python3-lgpio, python3-rpi.gpio, git, wget, unzip, fonts-dejavu-core"
+  if [ "${HAS_GUI}" -eq 1 ]; then
+    echo "    and for the desktop: tmux, tasksel, xfce4, xfce4-terminal"
+  fi
   if [ "${has_cli}" -eq 1 ] || [ "${HAS_GUI}" -eq 1 ]; then
     echo "  - SPI (sudo raspi-config)"
   fi

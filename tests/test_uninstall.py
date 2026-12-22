@@ -11,7 +11,9 @@ import pytest
 INSTALL_DIR = Path(__file__).resolve().parent.parent / "install"
 # The script refuses root, so root runs it as this user.
 NOBODY = 65534
-FOREIGN_CRON = "0 3 * * * /usr/bin/backup  # keep me\n"
+# The latin-1 byte makes grep take the crontab for a binary file.
+FOREIGN_CRON = b"0 3 * * * /usr/bin/backup  # keep me\n0 4 * * * /opt/f\xfcr.sh\n"
+OWN_CRON = b"@reboot /x/startpapertty.sh\n"
 
 STUBS = {
     "sudo": 'exec "$@"',
@@ -62,7 +64,7 @@ def write(path, text=""):
 def install(root):
     for name in INSTALLED + FOREIGN:
         write(root / name)
-    write(root / "crontab", FOREIGN_CRON + "@reboot /x/startpapertty.sh\n")
+    (root / "crontab").write_bytes(FOREIGN_CRON + OWN_CRON)
 
 
 def uninstall(root, answer, script_dir="clone"):
@@ -78,6 +80,7 @@ def uninstall(root, answer, script_dir="clone"):
 
     env = {
         "HOME": str(root / "home"),
+        "LANG": "C.UTF-8",
         "PATH": f"{root / 'stubs'}:/usr/bin:/bin",
         "PAPERTTTY_SERVICE_PATH": str(root / "etc/papertty.service"),
         "CRONTAB_FILE": str(root / "crontab"),
@@ -101,21 +104,20 @@ def test_removes_only_own_files(root):
         assert not (root / "home/.local" / name).exists(), name
     for name in FOREIGN:
         assert (root / name).exists(), name
-    assert (root / "crontab").read_text() == FOREIGN_CRON
+    assert (root / "crontab").read_bytes() == FOREIGN_CRON
     assert (root / "systemctl.log").read_text().splitlines() == [
         "disable --now papertty.service", "daemon-reload"]
 
 
 def test_no_changes_nothing(root):
     install(root)
-    cron = (root / "crontab").read_text()
-
     result = uninstall(root, "n\n")
 
+    assert "Aborting, nothing changed" in result.stderr
     assert result.returncode != 0
     for name in INSTALLED + FOREIGN:
         assert (root / name).exists(), name
-    assert (root / "crontab").read_text() == cron
+    assert (root / "crontab").read_bytes() == FOREIGN_CRON + OWN_CRON
     assert not (root / "systemctl.log").exists()
 
 
@@ -127,9 +129,24 @@ def test_nothing_installed(root):
 
 
 def test_drops_empty_crontab(root):
-    write(root / "crontab", "@reboot /x/startpapertty.sh\n")
+    (root / "crontab").write_bytes(OWN_CRON)
 
     result = uninstall(root, "y\n")
 
     assert result.returncode == 0, result.stderr
     assert not (root / "crontab").exists()
+
+
+@pytest.mark.parametrize("trace, named, unnamed", [
+    ("home/.config/autostart/PaperttyInitStartTmux.desktop", ["SPI", "lightdm", "tmux"], ["login/boot"]),
+    ("home/.local/bin/papertty-init/startpapertty.sh", ["SPI", "login/boot"], ["lightdm", "tmux"]),
+    ("home/.local/share/papertty/venv/bin/papertty", ["python3-pip"], ["SPI", "login/boot", "lightdm"]),
+], ids=["desktop", "console", "minimal"])
+def test_names_leftovers(root, trace, named, unnamed):
+    write(root / trace)
+
+    result = uninstall(root, "y\n")
+
+    leftovers = result.stdout.split("Not reverted")[1]
+    assert all(word in leftovers for word in named), leftovers
+    assert not any(word in leftovers for word in unnamed), leftovers
