@@ -232,27 +232,7 @@ if [ "${BOOT_MODE}" = "systemd" ]; then
     crontab -l 2>/dev/null | grep -v 'startpapertty.sh' | crontab - || true
   fi
   TMP_UNIT="$(mktemp)"
-  {
-    cat <<EOF
-[Unit]
-Description=PaperTTY e-ink console mirror
-After=multi-user.target
-Wants=multi-user.target
-
-[Service]
-Type=simple
-ExecStart=${BINDIR}/startpapertty.sh
-KillSignal=SIGINT
-TimeoutStopSec=15
-Restart=on-failure
-RestartSec=3
-RuntimeDirectory=papertty
-WorkingDirectory=/run/papertty
-
-[Install]
-WantedBy=multi-user.target
-EOF
-  } > "${TMP_UNIT}"
+  fill_template "${RESOURCE_DIR}/papertty.service" "${TMP_UNIT}" "BINDIR=${BINDIR}"
   sudo install -m 0644 "${TMP_UNIT}" "${SERVICE_PATH}"
   rm -f "${TMP_UNIT}"
   sudo systemctl daemon-reload
