@@ -20,6 +20,8 @@ structure is inherited.
 | – text renderer | Turns text and cursor into an image and finds the smallest areas that changed. Pure calculation; it hands back images, it does not draw. |
 | – picture sources | VNC and framebuffer: deliver the next picture; one shared loop shows it. |
 | – driver list | Which driver names exist. |
+| `papertty/options.py` | Checks the values of the command line, so a wrong one is refused before the display starts. |
+| `papertty/console.py` | The first piece of the console reader: checks that the console's devices exist and can be read. |
 | `papertty/drivers/drivers_base.py` | The template every driver follows (`DisplayDriver`), the access to SPI and GPIO, and the two drivers without hardware (`Dummy`, `Bitmap`). |
 | `papertty/drivers/drivers_extended.py` | The newest base (`WaveshareBuffered`) and the drivers by controller chip (SSD16xx, UC81xx). In the target one file per chip family and one for the base. New drivers go there. |
 | `papertty/drivers/` (other files) | The older driver families (partial, full, color, colordraw, 4in2) and the IT8951 driver. |

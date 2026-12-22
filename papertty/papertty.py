@@ -21,6 +21,9 @@ import papertty.drivers.drivers_extended as drivers_extended
 import papertty.drivers.driver_it8951 as driver_it8951
 import papertty.drivers.drivers_4in2 as driver_4in2
 
+# checks of command line values and of the console devices
+from papertty import console, options
+
 # for ioctl
 import fcntl
 # for counting rows
@@ -49,9 +52,6 @@ try:
     from vncdotool import api as vnc_api
 except ImportError:
     vnc_api = None
-# for reading stdin data for use with Pillow
-from io import BytesIO
-
 # resource path
 RESOURCE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "resources")
 
@@ -197,30 +197,7 @@ class PaperTTY:
     @staticmethod
     def valid_vcsa(vcsa):
         """Check that the vcsa device and associated terminal seem sane"""
-        vcsa_kernel_major = 7
-        tty_kernel_major = 4
-        vcsa_range = range(128, 191)
-        tty_range = range(1, 63)
-
-        tty = PaperTTY.ttydev(vcsa)
-        vs = os.stat(vcsa)
-        ts = os.stat(tty)
-
-        vcsa_major, vcsa_minor = os.major(vs.st_rdev), os.minor(vs.st_rdev)
-        tty_major, tty_minor = os.major(ts.st_rdev), os.minor(ts.st_rdev)
-        if not (vcsa_major == vcsa_kernel_major and vcsa_minor in vcsa_range):
-            print("Not a valid vcsa device node: {} ({}/{})".format(vcsa, vcsa_major, vcsa_minor))
-            return False
-        read_vcsa = os.access(vcsa, os.R_OK)
-        write_tty = os.access(tty, os.W_OK)
-        if not read_vcsa:
-            print("No read access to {} - maybe run with sudo?".format(vcsa))
-            return False
-        if not (tty_major == tty_kernel_major and tty_minor in tty_range):
-            print("Not a valid TTY device node: {}".format(vcsa))
-        if not write_tty:
-            print("No write access to {} so cannot set terminal size, maybe run with sudo?".format(tty))
-        return True
+        return console.valid_vcsa(vcsa, PaperTTY.ttydev(vcsa))
 
     def load_font(self, path, keep_if_not_found=False):
         """Load the PIL or TrueType font"""
@@ -242,6 +219,8 @@ class PaperTTY:
                     self.fontfile = path
             except IOError:
                 self.error("Invalid font: '{}'".format(path))
+            except ValueError as error:
+                self.error("--size {} must be 1 or more for a TrueType font ({})".format(self.fontsize, error))
         elif keep_if_not_found:
             print("The font '{}' could not be found, keep using old font.".format(path))
             font = self.font
@@ -1194,7 +1173,7 @@ def check_vcom(ctx, param, vcom):
 @click.group()
 @click.option('--driver', default=None, help='Select display driver')
 @click.option('--nopartial', is_flag=True, default=False, help="Don't use partial updates even if display supports it")
-@click.option('--encoding', default='latin_1', help='Encoding to use for the buffer', show_default=True)
+@click.option('--encoding', default='latin_1', callback=options.encoding, help='Encoding to use for the buffer', show_default=True)
 @click.option('--vcom', default=None, type=int, callback=check_vcom, help='IT8951 VCOM as positive value x 1000 (eg. 1460 = -1.46V)')
 @click.pass_context
 def cli(ctx, driver, nopartial, encoding, vcom):
@@ -1232,14 +1211,14 @@ def scrub(settings, size):
 
 
 @click.command()
-@click.option('--font', default=PaperTTY.defaultfont, help='Path to a TrueType or PIL font',
+@click.option('--font', default=PaperTTY.defaultfont, callback=options.font, help='Path to a TrueType or PIL font',
               show_default=True)
 @click.option('--size', 'fontsize', default=8, help='Font size', show_default=True)
-@click.option('--width', default=None, help='Fit to width [default: display width / font width]')
+@click.option('--width', default=None, callback=options.width, help='Fit to width [default: display width / font width]')
 @click.option('--no-rotate', '--portrait', 'portrait', default=False, is_flag=True,
               help='Render text along the native panel axes without rotating it 90 degrees (upstream: --portrait). On landscape-native panels like IT8951 this reads as landscape')
 @click.option('--nofold', default=False, is_flag=True, help="Don't fold the input", show_default=True)
-@click.option('--spacing', default='0', help='Line spacing for the text, "auto" to automatically determine a good value', show_default=True)
+@click.option('--spacing', default='0', callback=options.spacing, help='Line spacing for the text, "auto" to automatically determine a good value', show_default=True)
 @click.pass_obj
 def stdin(settings, font, fontsize, width, portrait, nofold, spacing):
     """Display standard input and leave it on screen"""
@@ -1264,37 +1243,43 @@ def stdin(settings, font, fontsize, width, portrait, nofold, spacing):
               help='Stretch image so that it fills the entire screen (may distort your image!)')
 @click.option('--no-resize', default=False, is_flag=True, show_default=True,
               help='Do not resize image to fit the screen (an error will occur if the image is too large!)')
-@click.option('--fill-color', default='white', help='Colour to pad image with', show_default=True)
+@click.option('--fill-color', default='white', callback=options.color, help='Colour to pad image with', show_default=True)
 @click.option('--mirror', default=False, is_flag=True, help='Mirror horizontally', show_default=True)
 @click.option('--flip', default=False, is_flag=True, help='Mirror vertically', show_default=True)
-@click.option('--rotate', default=0, help='Rotate the image by N degrees', show_default=True, type=float)
+@click.option('--rotate', default=0, help='Rotate the image by N degrees', show_default=True, type=float,
+              callback=options.angle)
 @click.pass_obj
 def image(settings, image_location, stretch, no_resize, fill_color, mirror, flip, rotate):
     """ Display an image """
-    if image_location is None or image_location == '-':
-        # XXX: logging to stdout, in line with the rest of this project
-        print('Reading image data from stdin... (set "--image" to load an image from a given file path)')
-        image_data = BytesIO(sys.stdin.buffer.read())
-        image = Image.open(image_data)
-    else:
-        image = Image.open(image_location)
+    if stretch and no_resize:
+        raise click.UsageError("--stretch and --no-resize can't be used together")
+
+    image = options.read_image(image_location)
     
     #Disable 1bpp and a2 by default if not using terminal mode
     settings.args['enable_a2'] = False
     settings.args['enable_1bpp'] = False
 
     ptty = settings.get_init_tty()
-    display_image(ptty.driver, image, stretch=stretch, no_resize=no_resize, fill_color=fill_color, rotate=rotate, mirror=mirror, flip=flip)
+    try:
+        display_image(ptty.driver, image, stretch=stretch, no_resize=no_resize, fill_color=fill_color, rotate=rotate, mirror=mirror, flip=flip)
+    except RuntimeError as error:
+        # some displays report their size only after the start, so this can't be checked earlier
+        if not no_resize:
+            raise
+        ptty.error("--no-resize: {}. Drop the option or use a smaller image.".format(error))
 
 
 @click.command()
 @click.option('--host', default="localhost", help="VNC host to connect to", show_default=True)
 @click.option('--display', default="0", help="VNC display to use (0 = port 5900)", show_default=True)
 @click.option('--password', default=None, help="VNC password")
-@click.option('--rotate', default=None, help="Rotate screen (90 / 180 / 270)")
+@click.option('--rotate', default=None, callback=options.rotation, help="Rotate screen (90 / 180 / 270)")
 @click.option('--invert', default=False, is_flag=True, help="Invert colors")
-@click.option('--sleep', default=1, show_default=True, help="Refresh interval (s)", type=float)
-@click.option('--fullevery', default=50, show_default=True, help="# of partial updates between full updates")
+@click.option('--sleep', default=1, show_default=True, help="Refresh interval (s)", type=float,
+              callback=options.sleep)
+@click.option('--fullevery', default=50, show_default=True, help="# of partial updates between full updates",
+              callback=options.full_every)
 @click.pass_obj
 def vnc(settings, host, display, password, rotate, invert, sleep, fullevery):
     """Display a VNC desktop"""
@@ -1308,37 +1293,40 @@ def vnc(settings, host, display, password, rotate, invert, sleep, fullevery):
     settings.args['enable_1bpp'] = False
 
     ptty = settings.get_init_tty()
-    ptty.showvnc(host, display, password, int(rotate) if rotate else None, invert, sleep, fullevery)
+    ptty.showvnc(host, display, password, rotate, invert, sleep, fullevery)
 
 
 @click.command()
-@click.option('--fb-num', default="0", help="Framebuffer to display (/dev/fbX)", show_default=True)
-@click.option('--rotate', default=None, help="Rotate screen (90 / 180 / 270)")
+@click.option('--fb-num', default="0", callback=options.fb_number, help="Framebuffer to display (/dev/fbX)", show_default=True)
+@click.option('--rotate', default=None, callback=options.rotation, help="Rotate screen (90 / 180 / 270)")
 @click.option('--invert', default=False, is_flag=True, help="Invert colors")
-@click.option('--sleep', default=1, show_default=True, help="Refresh interval (s)", type=float)
-@click.option('--fullevery', default=50, show_default=True, help="# of partial updates between full updates")
+@click.option('--sleep', default=1, show_default=True, help="Refresh interval (s)", type=float,
+              callback=options.sleep)
+@click.option('--fullevery', default=50, show_default=True, help="# of partial updates between full updates",
+              callback=options.full_every)
 @click.pass_obj
 def fb(settings, fb_num, rotate, invert, sleep, fullevery):
     """Display the framebuffer"""
+    options.check_fb(fb_num)
     ptty = settings.get_init_tty()
-    ptty.showfb(int(fb_num), int(rotate) if rotate else None, invert, sleep, fullevery)
+    ptty.showfb(fb_num, rotate, invert, sleep, fullevery)
 
 
 @click.command()
 @click.option('--vcsa', default='/dev/vcsa1', help='Virtual console device (/dev/vcsa[1-63])', show_default=True)
-@click.option('--font', default=PaperTTY.defaultfont, help='Path to a TrueType or PIL font', show_default=True)
+@click.option('--font', default=PaperTTY.defaultfont, callback=options.font, help='Path to a TrueType or PIL font', show_default=True)
 @click.option('--size', 'fontsize', default=8, help='Font size', show_default=True)
 @click.option('--noclear', default=False, is_flag=True, help='Leave display content on exit')
 @click.option('--nocursor', default=False, is_flag=True, help="(DEPRECATED, use --cursor=none instead) Don't draw the cursor")
-@click.option('--cursor', default='legacy', help='Set cursor type. Valid values are default (underscore cursor at a sensible place), block (inverts colors at cursor), none (draws no cursor) or a number n (underscore cursor n pixels from the bottom)', show_default=False)
-@click.option('--sleep', default=0.1, help='Minimum sleep between refreshes', show_default=True)
-@click.option('--rows', 'ttyrows', default=None, help='Set TTY rows (--cols required too)')
-@click.option('--cols', 'ttycols', default=None, help='Set TTY columns (--rows required too)')
+@click.option('--cursor', default='legacy', callback=options.cursor, help='Set cursor type. Valid values are default (underscore cursor at a sensible place), block (inverts colors at cursor), none (draws no cursor) or a number n (underscore cursor n pixels from the bottom)', show_default=False)
+@click.option('--sleep', default=0.1, callback=options.sleep, help='Minimum sleep between refreshes', show_default=True)
+@click.option('--rows', 'ttyrows', default=None, callback=options.tty_size, help='Set TTY rows (--cols required too)')
+@click.option('--cols', 'ttycols', default=None, callback=options.tty_size, help='Set TTY columns (--rows required too)')
 @click.option('--no-rotate', '--portrait', 'portrait', default=False, is_flag=True,
               help='Render text along the native panel axes without rotating it 90 degrees (upstream: --portrait). On landscape-native panels like IT8951 this reads as landscape')
 @click.option('--flipx', default=False, is_flag=True, help='Flip X axis (EXPERIMENTAL/BROKEN)', show_default=False)
 @click.option('--flipy', default=False, is_flag=True, help='Flip Y axis (EXPERIMENTAL/BROKEN)', show_default=False)
-@click.option('--spacing', default='0', help='Line spacing for the text, "auto" to automatically determine a good value', show_default=True)
+@click.option('--spacing', default='0', callback=options.spacing, help='Line spacing for the text, "auto" to automatically determine a good value', show_default=True)
 @click.option('--scrub', 'apply_scrub', is_flag=True, default=False, help='Apply scrub when starting up',
               show_default=True)
 @click.option('--autofit', is_flag=True, default=False, help='Autofit terminal size to font size', show_default=True)
@@ -1347,7 +1335,7 @@ def fb(settings, fb_num, rotate, invert, sleep, fullevery):
 @click.option('--vcom', default=None, type=int, callback=check_vcom, help='VCOM as positive value x 1000. eg. 1460 = -1.46V')
 @click.option('--disable_a2', is_flag=True, default=False, help='Disable fast A2 panel refresh for black and white images')
 @click.option('--disable_1bpp', is_flag=True, default=False, help='Disable fast 1bpp mode')
-@click.option('--mhz', default=None, help='Set SPI speed in MHz')
+@click.option('--mhz', default=None, callback=options.mhz, help='Set SPI speed in MHz')
 @click.pass_obj
 def terminal(settings, vcsa, font, fontsize, noclear, nocursor, cursor, sleep, ttyrows, ttycols, portrait, flipx, flipy,
              spacing, apply_scrub, autofit, attributes, interactive, vcom, disable_a2, disable_1bpp, mhz):
@@ -1371,15 +1359,7 @@ def terminal(settings, vcsa, font, fontsize, noclear, nocursor, cursor, sleep, t
     settings.args['enable_1bpp'] = not disable_1bpp
     
     if mhz:
-        mhz = float(mhz)
-        if mhz < 0:
-            print("SPI speed must be greater than 0")
-            sys.exit(1)
-        elif mhz > 1000:
-            print("SPI speed is measured in MHz. It should be much lower than the value entered. Did you enter the speed in Hz by mistake?")
-            sys.exit(1)
-        else:
-            settings.args['mhz'] = mhz
+        settings.args['mhz'] = mhz
 
     if cursor == 'default' or cursor == 'legacy':
         settings.args['cursor'] = 'default'
@@ -1388,10 +1368,8 @@ def terminal(settings, vcsa, font, fontsize, noclear, nocursor, cursor, sleep, t
     else:
         settings.args['cursor'] = cursor
 
-    ptty = settings.get_init_tty()
-
-    if apply_scrub:
-        ptty.driver.scrub()
+    # not started yet: a wrong console must not make the display flash on every restart of the service
+    ptty = PaperTTY(**settings.args)
     oldbuff = ''
     oldimage = None
     oldcursor = None
@@ -1420,10 +1398,16 @@ def terminal(settings, vcsa, font, fontsize, noclear, nocursor, cursor, sleep, t
     # group the various params for readability
     textargs = {'portrait': portrait, 'flipx': flipx, 'flipy': flipy}
 
-    if any([ttyrows, ttycols]) and not all([ttyrows, ttycols]):
+    if (ttyrows is None) != (ttycols is None):
         ptty.error("You must define both --rows and --cols to change terminal size.")
     if ptty.valid_vcsa(vcsa):
-        if all([ttyrows, ttycols]):
+        resize = autofit or ttyrows is not None
+        if resize and not os.access(ptty.ttydev(vcsa), os.W_OK):
+            ptty.error("No write access to {} to set the terminal size - run with sudo".format(ptty.ttydev(vcsa)))
+        ptty.init_display()
+        if apply_scrub:
+            ptty.driver.scrub()
+        if ttyrows is not None:
             ptty.set_tty_size(ptty.ttydev(vcsa), ttyrows, ttycols)
         else:
             # if size not specified manually, see if autofit was requested
@@ -1549,6 +1533,8 @@ def terminal(settings, vcsa, font, fontsize, noclear, nocursor, cursor, sleep, t
                     else:
                         # delay before next update check
                         time.sleep(float(sleep))
+    else:
+        sys.exit(1)
 
 
 # add all the CLI commands
