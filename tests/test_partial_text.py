@@ -15,14 +15,23 @@ ORIENTATIONS = pytest.mark.parametrize("portrait", [True, False], ids=["portrait
 
 
 @pytest.fixture
-def show(monkeypatch):
-    """Show texts one after the other; return the panel."""
+def start(monkeypatch):
+    """Start the program on a Panel."""
     monkeypatch.setattr(papertty, "get_drivers", lambda: {"Panel": {"class": Panel}})
 
-    def show(*frames, partial, **textargs):
-        """A frame is (text, cursor)."""
+    def start(partial):
         ptty = PaperTTY("Panel", partial=partial, cursor="default")
         ptty.init_display()
+        return ptty
+    return start
+
+
+@pytest.fixture
+def show(start):
+    """Show texts one after the other; return the panel."""
+    def show(*frames, partial, **textargs):
+        """A frame is (text, cursor)."""
+        ptty = start(partial)
         image, last_text, last_cursor = None, None, None
 
         for text, cursor in frames:
@@ -61,3 +70,17 @@ def test_change_stays_small(show, portrait):
 
     left, top, right, bottom = panel.boxes[-1]
     assert (right - left) * (bottom - top) < panel.width * panel.height / 2
+
+
+@ORIENTATIONS
+def test_full_refresh(start, portrait):
+    """The menu's full refresh redraws the same picture, also over ghosts."""
+    ptty = start(partial=True)
+    ptty.showtext(SHORT, fill=ptty.black, portrait=portrait)
+    before = ptty.driver.picture.copy()
+    ptty.driver.picture.paste(ptty.black, (0, 0, *ptty.driver.picture.size))
+
+    ptty.full_refresh(SHORT, portrait=portrait)
+
+    assert ptty.driver.picture.tobytes() == before.tobytes()
+    assert ptty.partial

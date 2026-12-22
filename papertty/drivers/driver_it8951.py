@@ -89,6 +89,14 @@ class IT8951(WaveshareEPD):
         self.align_1bpp_width = 32
         self.align_1bpp_height = 16
         self.supports_multi_draw = True
+        self.SPI = None
+
+    def epd_init(self, includeDcPin=True):
+        # On a restart, let a running refresh finish: the reset would cut it off.
+        if self.SPI:
+            self.wait_for_display_ready()
+
+        return super().epd_init(includeDcPin)
 
     def delay_ms(self, delaytime):
         time.sleep(float(delaytime) / 1000.0)

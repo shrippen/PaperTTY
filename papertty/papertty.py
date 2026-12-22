@@ -1032,6 +1032,21 @@ class PaperTTY:
         else:
             self.error("Display not ready")
 
+    def full_refresh(self, text, **textargs):
+        """Restart the display without partial updates and redraw all to remove ghosts"""
+        partial = self.partial
+        self.partial = False
+        self.init_display()
+        image = self.showtext(text, fill=self.black, **textargs)
+        self.partial = partial
+
+        if not (self.driver.supports_partial and partial):
+            return image
+
+        # Restarting for partial updates can blank the display (IT8951): draw again
+        self.init_display()
+        return self.showtext(text, fill=self.black, **textargs)
+
 
 class Settings:
     """A class to store CLI settings so they can be referenced in the subcommands"""
@@ -1456,12 +1471,7 @@ def terminal(settings, vcsa, font, fontsize, noclear, nocursor, cursor, sleep, t
                     oldimage = None
                     oldbuff = None
                 elif ch == 'r':
-                    if oldimage:
-                        ptty.driver.reset()
-                        ptty.driver.init(partial=False, vcom=self.vcom, enable_a2=self.enable_a2, enable_1bpp=self.enable_1bpp, mhz=self.mhz)
-                        ptty.driver.draw(0, 0, oldimage)
-                        ptty.driver.reset()
-                        ptty.driver.init(partial=ptty.partial, vcom=self.vcom, enable_a2=self.enable_a2, enable_1bpp=self.enable_1bpp, mhz=self.mhz)
+                    oldimage = ptty.full_refresh(oldbuff, cursor=oldcursor if not nocursor else None, **textargs)
 
             # if user or SIGUSR1 toggled the scrub flag, scrub display and start with a fresh image
             if flags['scrub_requested']:
