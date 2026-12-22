@@ -11,10 +11,10 @@ the owner's machine has the rules through the global `CLAUDE.md` already and rea
 - For bug fixes on hardware:
   - Display and timing bugs need the Pi with the panel. There the test is a script checked
     into `tests/` that shows the failure on the hardware; it stays in the repo, and its output
-    goes in the commit or PR. What runs without the panel gets a normal unit test. The
-    repository has no tests yet: the first one creates `tests/`.
+    goes in the commit or PR. What runs without the panel gets a normal unit test.
 
 ## Repository (this project)
 
-- No CI: before a PR run `pipx run tools/structure-check.py` (limits in `structure.baseline`). The merge waits for a clean run and the review.
+- CI: `.github/workflows/ci.yml` runs on the GitHub mirror and reports `github / test` to Gitea; the merge waits for it and the review.
+- Before a PR run the same: `python -m pytest` (setup: README, "Development") and `pipx run tools/structure-check.py` (limits in `structure.baseline`).
 - Everything else: `RULES.md` (Repository) and the skill `pr-review`.
