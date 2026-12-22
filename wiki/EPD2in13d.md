@@ -10,7 +10,7 @@ Waveshare 2.13" D - monochrome (flexible)
 |--|--|
 | Driver name | `EPD2in13d` |
 | Resolution | 104×212 |
-| Partial refresh | Yes |
+| Partial refresh | No (full refresh) |
 | Color channels | 2 (PaperTTY output is 1-bit mono) |
 | Interface | SPI (unless noted) |
 

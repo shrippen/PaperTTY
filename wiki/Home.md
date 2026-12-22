@@ -27,7 +27,7 @@ This wiki documents every display driver shipped in the tree.
 | `EPD1in54v2` ⚠️ | 1.54inch e-Paper V2 | 200×200 | yes | [[EPD1in54v2]] |
 | `EPD2in13` | 2.13inch e-Paper HAT (legacy) | 128×250 | yes | [[EPD2in13]] |
 | `EPD2in13b` | 2.13inch e-Paper (B) | 104×212 | no | [[EPD2in13b]] |
-| `EPD2in13d` | 2.13inch e-Paper (D) flexible | 104×212 | yes | [[EPD2in13d]] |
+| `EPD2in13d` | 2.13inch e-Paper (D) flexible | 104×212 | no | [[EPD2in13d]] |
 | `EPD2in13v2` | 2.13inch e-Paper HAT V2 | 128×250 | yes | [[EPD2in13v2]] |
 | `EPD2in13v3` ⚠️ | 2.13inch e-Paper HAT V3 | 128×250 | yes | [[EPD2in13v3]] |
 | `EPD2in13v4` ⚠️ | 2.13inch e-Paper HAT V4 / HAT+ | 128×250 | yes | [[EPD2in13v4]] |
