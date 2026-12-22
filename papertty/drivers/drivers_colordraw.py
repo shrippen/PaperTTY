@@ -14,13 +14,11 @@
 #     You should have received a copy of the GNU General Public License
 #     along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-from PIL import Image, ImageDraw
-
 from papertty.drivers.drivers_color import WaveshareColor
 
 
 class WaveshareColorDraw(WaveshareColor):
-    """Class for displays that have (mostly shared) special implementations of some drawing methods. This includes:
+    """Class for displays with (mostly shared) sleep, refresh and LUT methods. This includes:
     - 1.54" B
     - 1.54" C
     - 2.13" B
@@ -38,8 +36,7 @@ class WaveshareColorDraw(WaveshareColor):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self.colors = 3
-        self.rotate = self.ROTATE_0
-        # the rotation aware algorithms refer to and swap the screen dimensions, so set them here
+        # EPD2in7b sends the screen dimensions to the panel
         self.EPD_WIDTH = kwargs['width']
         self.EPD_HEIGHT = kwargs['height']
 
@@ -58,24 +55,6 @@ class WaveshareColorDraw(WaveshareColor):
         self.send_data(0x00)
         self.wait_until_idle()
         self.send_command(self.POWER_OFF)  # power off
-
-    def set_rotate(self, rotate):
-        if rotate == self.ROTATE_0:
-            self.rotate = self.ROTATE_0
-            self.width = self.EPD_WIDTH
-            self.height = self.EPD_HEIGHT
-        elif rotate == self.ROTATE_90:
-            self.rotate = self.ROTATE_90
-            self.width = self.EPD_HEIGHT
-            self.height = self.EPD_WIDTH
-        elif rotate == self.ROTATE_180:
-            self.rotate = self.ROTATE_180
-            self.width = self.EPD_WIDTH
-            self.height = self.EPD_HEIGHT
-        elif rotate == self.ROTATE_270:
-            self.rotate = self.ROTATE_270
-            self.width = self.EPD_HEIGHT
-            self.height = self.EPD_WIDTH
 
     # this variant is for EPD1in54c, EPD2in13b and EPD2in9b - EPD1in54b and EPD2in7b override it
     def display_frame(self, frame_buffer_black, *args):
@@ -166,148 +145,6 @@ class WaveshareColorDraw(WaveshareColor):
         0x03, 0x1D, 0x01, 0x01, 0x08, 0x23, 0x37, 0x37,
         0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
     ]
-
-    def set_pixel(self, frame_buffer, x, y, colored):
-        if x < 0 or x >= self.width or y < 0 or y >= self.height:
-            return
-        if self.rotate == self.ROTATE_0:
-            self.set_absolute_pixel(frame_buffer, x, y, colored)
-        elif self.rotate == self.ROTATE_90:
-            point_temp = x
-            x = self.EPD_WIDTH - y
-            y = point_temp
-            self.set_absolute_pixel(frame_buffer, x, y, colored)
-        elif self.rotate == self.ROTATE_180:
-            x = self.EPD_WIDTH - x
-            y = self.EPD_HEIGHT - y
-            self.set_absolute_pixel(frame_buffer, x, y, colored)
-        elif self.rotate == self.ROTATE_270:
-            point_temp = x
-            x = y
-            y = self.EPD_HEIGHT - point_temp
-            self.set_absolute_pixel(frame_buffer, x, y, colored)
-
-    # overridden in EPD2in7b
-    def set_absolute_pixel(self, frame_buffer, x, y, colored, reverse=False):
-        # To avoid display orientation effects
-        # use EPD_WIDTH instead of self.width
-        # use EPD_HEIGHT instead of self.height
-        if x < 0 or x >= self.EPD_WIDTH or y < 0 or y >= self.EPD_HEIGHT:
-            return
-        if not colored if reverse else colored:
-            frame_buffer[(x + y * self.EPD_WIDTH) / 8] &= ~(0x80 >> (x % 8))
-        else:
-            frame_buffer[(x + y * self.EPD_WIDTH) / 8] |= 0x80 >> (x % 8)
-
-    def draw_circle(self, frame_buffer, x, y, radius, colored):
-        # Bresenham algorithm
-        x_pos = -radius
-        y_pos = 0
-        err = 2 - 2 * radius
-        if x >= self.width or y >= self.height:
-            return
-        while True:
-            self.set_pixel(frame_buffer, x - x_pos, y + y_pos, colored)
-            self.set_pixel(frame_buffer, x + x_pos, y + y_pos, colored)
-            self.set_pixel(frame_buffer, x + x_pos, y - y_pos, colored)
-            self.set_pixel(frame_buffer, x - x_pos, y - y_pos, colored)
-            e2 = err
-            if e2 <= y_pos:
-                y_pos += 1
-                err += y_pos * 2 + 1
-                if -x_pos == y_pos and e2 <= x_pos:
-                    e2 = 0
-            if e2 > x_pos:
-                x_pos += 1
-                err += x_pos * 2 + 1
-            if x_pos > 0:
-                break
-
-    # this only appears in EPD1in54b and EPD1in54c source
-    def display_string_at(self, frame_buffer, x, y, text, font, colored):
-        image = Image.new('1', (self.width, self.height))
-        draw = ImageDraw.Draw(image)
-        draw.text((x, y), text, font=font, fill=255)
-        # Set buffer to value of Python Imaging Library image.
-        # Image must be in mode 1.
-        pixels = image.load()
-        for y in range(self.height):
-            for x in range(self.width):
-                # Set the bits for the column of pixels at the current position.
-                if pixels[x, y] != 0:
-                    self.set_pixel(frame_buffer, x, y, colored)
-
-    # this, on the other hand, appears in the EPD2in7b source - same method, different name
-    def draw_string_at(self, frame_buffer, x, y, text, font, colored):
-        self.display_string_at(frame_buffer, x, y, text, font, colored)
-
-    def draw_line(self, frame_buffer, x0, y0, x1, y1, colored):
-        # Bresenham algorithm
-        dx = abs(x1 - x0)
-        sx = 1 if x0 < x1 else -1
-        dy = -abs(y1 - y0)
-        sy = 1 if y0 < y1 else -1
-        err = dx + dy
-        while (x0 != x1) and (y0 != y1):
-            self.set_pixel(frame_buffer, x0, y0, colored)
-            if 2 * err >= dy:
-                err += dy
-                x0 += sx
-            if 2 * err <= dx:
-                err += dx
-                y0 += sy
-
-    def draw_horizontal_line(self, frame_buffer, x, y, width, colored):
-        for i in range(x, x + width):
-            self.set_pixel(frame_buffer, i, y, colored)
-
-    def draw_vertical_line(self, frame_buffer, x, y, height, colored):
-        for i in range(y, y + height):
-            self.set_pixel(frame_buffer, x, i, colored)
-
-    def draw_rectangle(self, frame_buffer, x0, y0, x1, y1, colored):
-        min_x = x0 if x1 > x0 else x1
-        max_x = x1 if x1 > x0 else x0
-        min_y = y0 if y1 > y0 else y1
-        max_y = y1 if y1 > y0 else y0
-        self.draw_horizontal_line(frame_buffer, min_x, min_y, max_x - min_x + 1, colored)
-        self.draw_horizontal_line(frame_buffer, min_x, max_y, max_x - min_x + 1, colored)
-        self.draw_vertical_line(frame_buffer, min_x, min_y, max_y - min_y + 1, colored)
-        self.draw_vertical_line(frame_buffer, max_x, min_y, max_y - min_y + 1, colored)
-
-    def draw_filled_rectangle(self, frame_buffer, x0, y0, x1, y1, colored):
-        min_x = x0 if x1 > x0 else x1
-        max_x = x1 if x1 > x0 else x0
-        min_y = y0 if y1 > y0 else y1
-        max_y = y1 if y1 > y0 else y0
-        for i in range(min_x, max_x + 1):
-            self.draw_vertical_line(frame_buffer, i, min_y, max_y - min_y + 1, colored)
-
-    def draw_filled_circle(self, frame_buffer, x, y, radius, colored):
-        # Bresenham algorithm
-        x_pos = -radius
-        y_pos = 0
-        err = 2 - 2 * radius
-        if x >= self.width or y >= self.height:
-            return
-        while True:
-            self.set_pixel(frame_buffer, x - x_pos, y + y_pos, colored)
-            self.set_pixel(frame_buffer, x + x_pos, y + y_pos, colored)
-            self.set_pixel(frame_buffer, x + x_pos, y - y_pos, colored)
-            self.set_pixel(frame_buffer, x - x_pos, y - y_pos, colored)
-            self.draw_horizontal_line(frame_buffer, x + x_pos, y + y_pos, 2 * (-x_pos) + 1, colored)
-            self.draw_horizontal_line(frame_buffer, x + x_pos, y - y_pos, 2 * (-x_pos) + 1, colored)
-            e2 = err
-            if e2 <= y_pos:
-                y_pos += 1
-                err += y_pos * 2 + 1
-                if -x_pos == y_pos and e2 <= x_pos:
-                    e2 = 0
-            if e2 > x_pos:
-                x_pos += 1
-                err += x_pos * 2 + 1
-            if x_pos > 0:
-                break
 
 
 class EPD1in54b(WaveshareColorDraw):
@@ -661,9 +498,6 @@ class EPD2in7b(WaveshareColorDraw):
 
         self.send_command(self.DISPLAY_REFRESH)
         self.wait_until_idle()
-
-    def set_absolute_pixel(self, frame_buffer, x, y, colored, reverse=True):
-        super().set_absolute_pixel(frame_buffer, x, y, colored, reverse=reverse)
 
     # After this command is transmitted, the chip would enter the deep-sleep
     # mode to save power. The deep sleep mode would return to standby by
