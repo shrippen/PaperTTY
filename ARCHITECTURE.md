@@ -27,7 +27,8 @@ structure is inherited.
 | `install/` | The installers for a Raspberry Pi (minimal, console, desktop) and what they share. |
 | `demo/` | A made-up terminal session rendered with the `Bitmap` driver, for screenshots. Not in a release archive. |
 | `wiki/`, `docs/`, `pics/` | One page per display; the landing page; photos. |
-| `tests/` | Tests that need no display; `conftest.py` stands in for SPI and GPIO. |
+| `tests/` | Tests that need no display; `conftest.py` stands in for SPI and GPIO, `pictures/` holds what known texts look like. |
+| `.github/workflows/` | Checks every push on the GitHub mirror and reports to Gitea. |
 | `scripts/`, `tools/` | Release notes; the structure check (synced copy). |
 
 ## Layers
@@ -101,5 +102,4 @@ structure is inherited.
   finding 4).
 - The installers write their own start script and service; the ones in the package are
   unused (`AUDIT.md`, finding 3).
-- Tests cover the start of the drivers and partial updates of text; VNC and framebuffer
-  have none (`AUDIT.md`, finding 5).
+- VNC and framebuffer have no tests (`AUDIT.md`, finding 5).
