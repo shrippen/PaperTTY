@@ -11,4 +11,4 @@ papertty/papertty.py	partialdraw_get_indexes_from_chunks	ccn=18
 papertty/papertty.py	partialdraw_get_lines_to_draw	length=115 nesting=5
 papertty/papertty.py	partialdraw_showtext	length=109
 papertty/papertty.py	showtext	ccn=20
-papertty/papertty.py	terminal	ccn=45 length=203 nesting=6
+papertty/papertty.py	terminal	ccn=44 length=200 nesting=6

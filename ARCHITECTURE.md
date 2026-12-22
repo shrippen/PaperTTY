@@ -94,8 +94,7 @@ structure is inherited.
   `terminal`, rotation on `image`, `vnc` and `fb` (not in `AUDIT.md`).
 - The list of displays stands twice, in the program and in `install/common.sh`
   (not in `AUDIT.md`).
-- The VCOM voltage can be set in two places with different checks (`AUDIT.md`,
-  finding 4).
+- The VCOM voltage can be set in two places, with one check (`AUDIT.md`, finding 4).
 - The installers write their own start script and service; the ones in the package are
   unused (`AUDIT.md`, finding 3).
 - Tests cover the start of the drivers and partial updates of text; VNC and framebuffer
