@@ -49,8 +49,10 @@ def test_start_script(tmp_path, panel, vcom):
                     "--autofit", "--size", "30"]
 
 
-def test_it8951_needs_vcom(tmp_path):
-    _, result, args = start(tmp_path, "IT8951", "/f.ttf", "--autofit", "")
+# The program takes driver names in any case.
+@pytest.mark.parametrize("panel", ["IT8951", "it8951"])
+def test_it8951_needs_vcom(tmp_path, panel):
+    _, result, args = start(tmp_path, panel, "/f.ttf", "--autofit", "")
 
     assert result.returncode == 1
     assert "VCOM" in result.stderr

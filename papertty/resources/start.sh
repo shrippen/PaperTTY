@@ -17,7 +17,7 @@ if [ ! -x "${PAPERTTTY_BIN}" ]; then
   exit 1
 fi
 
-if [ "${DRIVER}" = "IT8951" ] && [ -z "${VCOM}" ]; then
+if [ "${DRIVER^^}" = "IT8951" ] && [ -z "${VCOM}" ]; then
   echo "VCOM is not set. Read it from the panel FPC label" >&2
   echo "(e.g. -1.45V -> 1450) and set VCOM in this script." >&2
   exit 1
