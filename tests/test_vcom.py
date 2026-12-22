@@ -19,6 +19,8 @@ def started(monkeypatch):
         raise SystemExit
 
     monkeypatch.setattr(PaperTTY, "init_display", start)
+    # a console that passes the check, whatever this machine has
+    monkeypatch.setattr(PaperTTY, "valid_vcsa", lambda self, vcsa: True)
     return values
 
 
