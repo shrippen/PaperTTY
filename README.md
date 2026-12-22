@@ -110,6 +110,15 @@ sudo papertty --driver EPD2in13 scrub
 sudo papertty --driver IT8951 --vcom 1450 scrub
 ```
 
+Preview: save stdin or a console as a PNG in the panel's size, without a display
+(default file `preview.png`). The picture is in the panel's native orientation.
+
+```bash
+ls -l | papertty --driver EPD4in2 preview out.png
+sudo papertty --driver EPD4in2 preview --vcsa /dev/vcsa1
+echo hello | papertty --driver IT8951 preview --resolution 1872x1404
+```
+
 VNC (optional):
 
 ```bash
