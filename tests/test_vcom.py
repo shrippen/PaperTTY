@@ -4,12 +4,8 @@ from click.testing import CliRunner
 
 from papertty.papertty import PaperTTY, cli
 
-BEFORE_COMMAND = ["--vcom", None, "terminal"]
-ON_TERMINAL = ["terminal", "--vcom", None]
 
-
-def run(args, vcom):
-    args = [vcom if arg is None else arg for arg in args]
+def run(*args):
     return CliRunner().invoke(cli, ["--driver", "Dummy", *args])
 
 
@@ -26,18 +22,29 @@ def started(monkeypatch):
     return values
 
 
-@pytest.mark.parametrize("args", [BEFORE_COMMAND, ON_TERMINAL])
 @pytest.mark.parametrize("vcom", ["-1460", "0", "1.46"])
-def test_wrong_vcom_ends_program(args, vcom, started):
-    result = run(args, vcom)
+def test_wrong_vcom_ends_program(vcom, started):
+    result = run("--vcom", vcom, "terminal")
 
     assert result.exit_code != 0
     assert "--vcom" in result.output
     assert started == []
 
 
-@pytest.mark.parametrize("args", [BEFORE_COMMAND, ON_TERMINAL])
-def test_vcom_reaches_display(args, started):
-    run(args, "1460")
+def test_vcom_reaches_display(started):
+    run("--vcom", "1460", "terminal")
 
     assert started == [1460]
+
+
+def test_old_place_names_the_new_one(started):
+    """Until 1.0.0 terminal had a --vcom of its own."""
+    result = run("terminal", "--vcom", "1460")
+
+    assert result.exit_code != 0
+    assert "before the command: --vcom 1460 terminal" in result.output
+    assert started == []
+
+
+def test_help_shows_one_place():
+    assert "--vcom" not in run("terminal", "--help").output

@@ -1175,7 +1175,7 @@ def display_image(driver, image, stretch=False, no_resize=False, fill_color="whi
 
 
 def check_vcom(ctx, param, vcom):
-    """Refuse a VCOM that is not positive, wherever the option is given"""
+    """Refuse a VCOM that is not positive"""
     if vcom is not None and vcom <= 0:
         raise click.BadParameter("must be positive (eg. for -1.46V, set --vcom 1460)")
     return vcom
@@ -1326,13 +1326,13 @@ def fb(settings, fb_num, rotate, invert, sleep, fullevery):
               show_default=True)
 @click.option('--autofit', is_flag=True, default=False, help='Autofit terminal size to font size', show_default=True)
 @click.option('--interactive', is_flag=True, default=False, help='Interactive mode')
-@click.option('--vcom', default=None, type=int, callback=check_vcom, help='VCOM as positive value x 1000. eg. 1460 = -1.46V')
+@click.option('--vcom', hidden=True, expose_value=False, callback=options.moved_vcom)
 @click.option('--disable_a2', is_flag=True, default=False, help='Disable fast A2 panel refresh for black and white images')
 @click.option('--disable_1bpp', is_flag=True, default=False, help='Disable fast 1bpp mode')
 @click.option('--mhz', default=None, callback=options.mhz, help='Set SPI speed in MHz')
 @click.pass_obj
 def terminal(settings, vcsa, font, fontsize, noclear, nocursor, cursor, sleep, ttyrows, ttycols, portrait, flipx, flipy,
-             spacing, apply_scrub, autofit, interactive, vcom, disable_a2, disable_1bpp, mhz):
+             spacing, apply_scrub, autofit, interactive, disable_a2, disable_1bpp, mhz):
     """Display virtual console on an e-Paper display, exit with Ctrl-C."""
     settings.args['font'] = font
     settings.args['fontsize'] = fontsize
@@ -1346,9 +1346,6 @@ def terminal(settings, vcsa, font, fontsize, noclear, nocursor, cursor, sleep, t
         print("--nocursor is deprecated. Use --cursor=none instead")
         settings.args['cursor'] = None
 
-    if vcom:
-        settings.args['vcom'] = vcom
-    
     settings.args['enable_a2'] = not disable_a2
     settings.args['enable_1bpp'] = not disable_1bpp
     

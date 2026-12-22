@@ -121,6 +121,12 @@ def check_fb(fb_num):
             param_hint="'--fb-num'")
 
 
+def moved_vcom(ctx, param, value):
+    """Name the place of --vcom to callers that still give it after the command"""
+    if value is not None:
+        raise click.UsageError("--vcom goes before the command: --vcom {} {}".format(value, ctx.info_name))
+
+
 def together(*options):
     """Several options as one decorator, listed in --help in this order"""
     def decorate(command):
