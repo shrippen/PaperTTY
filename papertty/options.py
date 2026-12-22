@@ -124,7 +124,7 @@ def check_fb(fb_num):
 def moved_vcom(ctx, param, value):
     """Name the place of --vcom to callers that still give it after the command"""
     if value is not None:
-        raise click.UsageError("--vcom goes before the command: --vcom {} {}".format(value, ctx.info_name))
+        raise click.UsageError("--vcom goes before the command (eg. for -1.46V: --vcom 1460 {})".format(ctx.info_name))
 
 
 def together(*options):

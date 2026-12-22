@@ -37,12 +37,13 @@ def test_vcom_reaches_display(started):
     assert started == [1460]
 
 
-def test_old_place_names_the_new_one(started):
-    """Until 1.0.0 terminal had a --vcom of its own."""
-    result = run("terminal", "--vcom", "1460")
+@pytest.mark.parametrize("vcom", ["1460", "-1460"])
+def test_old_place_names_the_new_one(vcom, started):
+    """Until 1.0.0 terminal had a --vcom of its own; a wrong value is not suggested again."""
+    result = run("terminal", "--vcom", vcom)
 
     assert result.exit_code != 0
-    assert "before the command: --vcom 1460 terminal" in result.output
+    assert "before the command (eg. for -1.46V: --vcom 1460 terminal)" in result.output
     assert started == []
 
 
