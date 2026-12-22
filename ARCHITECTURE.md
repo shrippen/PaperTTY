@@ -80,7 +80,7 @@ structure is inherited.
 
 ## Known deviations
 
-- `papertty.py` holds all parts of the program in one file of 1557 lines; `terminal`
+- `papertty.py` holds all parts of the program in one file of over 1550 lines; `terminal`
   alone checks options, handles signals, runs the menu, reads the console and redraws
   (`AUDIT.md`, findings 7 and 10).
 - The loops for VNC and framebuffer are copies (`AUDIT.md`, finding 6).
@@ -101,4 +101,5 @@ structure is inherited.
   finding 4).
 - The installers write their own start script and service; the ones in the package are
   unused (`AUDIT.md`, finding 3).
-- Only the start of the drivers is tested, not the text renderer (`AUDIT.md`, finding 5).
+- Tests cover the start of the drivers and partial updates of text; VNC and framebuffer
+  have none (`AUDIT.md`, finding 5).

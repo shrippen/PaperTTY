@@ -23,6 +23,8 @@ import papertty.drivers.drivers_4in2 as driver_4in2
 
 # for ioctl
 import fcntl
+# for counting rows
+import math
 # for validating type of and access to device files
 import os
 # for gracefully handling signals (systemd service)
@@ -145,6 +147,12 @@ class PaperTTY:
             int((bb[2] + xdiv - 1) / xdiv) * xdiv, \
             int((bb[3] + ydiv - 1) / ydiv) * ydiv \
         ) if bb else None
+
+    @staticmethod
+    def clip(bb, width, height):
+        """Cut a bounding box to the panel; None if nothing of it is left"""
+        left, top, right, bottom = max(bb[0], 0), max(bb[1], 0), min(bb[2], width), min(bb[3], height)
+        return (left, top, right, bottom) if left < right and top < bottom else None
 
     @staticmethod
     def split(s, n):
@@ -516,8 +524,8 @@ class PaperTTY:
         driverHeight = self.driver.height if portrait else self.driver.width
         driverWidth = self.driver.width if portrait else self.driver.height
         
-        #List the strings to potentially draw, by default (e.g. stdin) for the rows that fit
-        rows = self.rows or driverHeight // height
+        #List the strings to potentially draw, by default (e.g. stdin) for all rows in sight
+        rows = self.rows or math.ceil(driverHeight / height)
         changedLines = self.partialdraw_get_changed_lines(cursor, oldcursor, oldlines, newlines, rows)
 
         #If this panel doesn't support multiple draws in a single refresh, then we
@@ -553,9 +561,12 @@ class PaperTTY:
         #We're building it to a) return a full-screen image as the return value for
         #compatibility with other papertty functions and b) perform cropping for
         #1bpp alignment.
+        #The first image covers the whole panel, which may still show something else.
         if not oldimage:
             oldimage = Image.new('1', (driverWidth, driverHeight), self.white)
-        
+            for arr in imagesToDraw:
+                oldimage.paste(arr["image"], (arr["x"], arr["y"]))
+            imagesToDraw = [{"x":0, "y":0, "image":oldimage}]
 
         #Array of bounded images to pass through to draw_multi if the driver
         #supports it via driver.supports_multi_draw
@@ -570,27 +581,9 @@ class PaperTTY:
         for arr in imagesToDraw:
             oldimage.paste(arr["image"], (arr["x"], arr["y"])) #for the return data
 
-            diff_bbox = ( \
-                arr["x"], \
-                arr["y"], \
-                arr["x"] + arr["image"].width, \
-                arr["y"] + arr["image"].height \
-            )
-            if self.driver.supports_1bpp and self.driver.enable_1bpp:
-                xdiv = self.driver.align_1bpp_width
-                ydiv = self.driver.align_1bpp_height
-            else:
-                xdiv = 8
-                ydiv = 1
-
-            #If the screen is rotated, then switch the bounds around.
-            #This is because we crop BEFORE rotating, so doing it here
-            #with switched values saves us from needing to crop a second
-            #time.
-            if not portrait:
-                xdiv, ydiv = ydiv, xdiv
-
-            bbox = self.band(diff_bbox, xdiv=xdiv, ydiv=ydiv)
+            bbox = self.partialdraw_get_box(arr, portrait, driverWidth, driverHeight)
+            if not bbox:
+                continue
 
             croppedImage = oldimage.crop(bbox)
             x, y = bbox[0], bbox[1]
@@ -615,6 +608,33 @@ class PaperTTY:
 
         return oldimage
     
+    def partialdraw_get_box(self, arr, portrait, driverWidth, driverHeight):
+
+        """The area of an image on the panel, aligned as the driver needs it.
+            None if it is outside of the panel."""
+
+        diff_bbox = ( \
+            arr["x"], \
+            arr["y"], \
+            arr["x"] + arr["image"].width, \
+            arr["y"] + arr["image"].height \
+        )
+        if self.driver.supports_1bpp and self.driver.enable_1bpp:
+            xdiv = self.driver.align_1bpp_width
+            ydiv = self.driver.align_1bpp_height
+        else:
+            xdiv = 8
+            ydiv = 1
+
+        #If the screen is rotated, then switch the bounds around.
+        #This is because we crop BEFORE rotating, so doing it here
+        #with switched values saves us from needing to crop a second
+        #time.
+        if not portrait:
+            xdiv, ydiv = ydiv, xdiv
+
+        return self.clip(self.band(diff_bbox, xdiv=xdiv, ydiv=ydiv), driverWidth, driverHeight)
+
     def partialdraw_get_changed_lines(self, cursor, oldcursor, oldlines, newlines, rows):
 
         """This function compares two strings arrays, oldlines and newlines, and
@@ -787,19 +807,7 @@ class PaperTTY:
             #the "end" (which flipy moves to the start of the screen) instead.
             if flipy:
 
-                #Calculate the gap between the last row and the edge of the screen,
-                #then add it to y.
-                #This is because we want the gap between the "last" row (which,
-                #when flipped, becomes the first row) to be at the bottom of the screen,
-                #not the top.
-                offset_y = driverHeight % self.font_height
-                
-                #We want to count backwards from the last row, since that's
-                #the maximum index we would actually draw at when counting forwards.
-                maxRowIndex = len(changedLines) - 1
-
-                y = (maxRowIndex - i) * height
-                y += offset_y
+                y = driverHeight - (i + 1) * height
             else:
                 y = i * height
 

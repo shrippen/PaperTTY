@@ -321,6 +321,8 @@ class EPD2in13d(WavesharePartial):
 
     def __init__(self):
         super().__init__(name='2.13" D', width=104, height=212)
+        # draw() only takes images of the whole display
+        self.supports_partial = False
 
     lut_vcomDC = [
         0x00, 0x08, 0x00, 0x00, 0x00, 0x02,
