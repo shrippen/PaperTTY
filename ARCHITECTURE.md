@@ -24,7 +24,7 @@ structure is inherited.
 | `papertty/drivers/drivers_extended.py` | The newest base (`WaveshareBuffered`) and the drivers by controller chip (SSD16xx, UC81xx). In the target one file per chip family and one for the base. New drivers go there. |
 | `papertty/drivers/` (other files) | The older driver families (partial, full, color, colordraw, 4in2) and the IT8951 driver. |
 | `papertty/resources/` | Bitmap fonts; the start script and the systemd service. |
-| `install/` | The installers for a Raspberry Pi (minimal, console, desktop) and what they share. |
+| `install/` | The installers for a Raspberry Pi (minimal, console, desktop), the uninstaller and what they share. |
 | `demo/` | A made-up terminal session rendered with the `Bitmap` driver, for screenshots. Not in a release archive. |
 | `wiki/`, `docs/`, `pics/` | One page per display; the landing page; photos. |
 | `tests/` | Tests that need no display; `conftest.py` stands in for SPI and GPIO. |
