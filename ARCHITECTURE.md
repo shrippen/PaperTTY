@@ -14,13 +14,16 @@ structure is inherited.
 
 | Path | Its one task |
 |---|---|
-| `papertty/papertty.py` | The program. Today one file; in the target these parts, each a file of its own: |
-| – command line | The commands (`terminal`, `stdin`, `image`, `vnc`, `fb`, `scrub`, `list`) and their options. |
-| – console reader | Reads the content and size of a virtual console from `/dev/vcsa`. |
+| `papertty/papertty.py` | The program. Today mostly one file; in the target these parts, each a file of its own: |
+| – command line | The commands (`terminal`, `stdin`, `image`, `vnc`, `fb`, `scrub`, `list`, `preview`) and their options. |
+| – console reader | Reads the content and cursor of a virtual console from `/dev/vcsa`: `papertty/console.py`. |
 | – text renderer | Turns text and cursor into an image and finds the smallest areas that changed. Pure calculation; it hands back images, it does not draw. |
 | – picture sources | VNC and framebuffer: deliver the next picture; one shared loop shows it. |
 | – driver list | Which driver names exist. |
-| `papertty/drivers/drivers_base.py` | The template every driver follows (`DisplayDriver`), the access to SPI and GPIO, and the two drivers without hardware (`Dummy`, `Bitmap`). |
+| `papertty/options.py` | Checks the values of the command line, so a wrong one is refused before the display starts; holds the options several commands share. |
+| `papertty/console.py` | The console reader: checks the console's devices, reads its content and cursor. |
+| `papertty/preview.py` | The `preview` command: draws through the text renderer on a `Canvas` and saves a PNG. |
+| `papertty/drivers/drivers_base.py` | The template every driver follows (`DisplayDriver`), the access to SPI and GPIO, and the drivers without hardware (`Dummy`, `Bitmap`, and `Canvas` for `preview`). |
 | `papertty/drivers/drivers_extended.py` | The newest base (`WaveshareBuffered`) and the drivers by controller chip (SSD16xx, UC81xx). In the target one file per chip family and one for the base. New drivers go there. |
 | `papertty/drivers/` (other files) | The older driver families (partial, full, color, colordraw, 4in2) and the IT8951 driver. |
 | `papertty/resources/` | Bitmap fonts; the start script and the systemd service. |
@@ -81,18 +84,17 @@ structure is inherited.
 
 ## Known deviations
 
-- `papertty.py` holds all parts of the program in one file of over 1500 lines; `terminal`
-  alone checks options, handles signals, runs the menu, reads the console and redraws
+- `papertty.py` holds all parts of the program in one file of over 1450 lines; `terminal`
+  alone checks options, handles signals, runs the menu and redraws
   (`AUDIT.md`, findings 7 and 10).
-- Turning an image into display bytes is built eight times (`AUDIT.md`, finding 8).
+- The IT8951 driver packs image bytes itself; its controller expects them swapped in
+  pairs. All others with one bit per pixel use `image_to_bytes` in `drivers_base.py`.
 - The drivers stand in four families named after their history, each with its own base
   (`AUDIT.md`, finding 9). `drivers_extended.py` holds both chip families and their base
-  in one file of 1612 lines (`AUDIT.md`, finding 10).
+  in one file of 1608 lines (`AUDIT.md`, finding 10).
 - The text renderer holds the driver: it reads size and abilities from it and sends
   its images to it itself (not in `AUDIT.md`).
-- Options shared by commands are written out per command: font and size on `stdin` and
-  `terminal`, rotation on `image`, `vnc` and `fb` (not in `AUDIT.md`).
+- Options shared by commands are written out per command: rotation on `image`, `vnc` and
+  `fb` (not in `AUDIT.md`).
 - The list of displays stands twice, in the program and in `install/common.sh`
   (not in `AUDIT.md`).
-- The installers write their own start script and service; the ones in the package are
-  unused (`AUDIT.md`, finding 3).
