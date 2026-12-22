@@ -15,6 +15,7 @@
 #     along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 from abc import ABC, abstractmethod
+from enum import Enum, auto
 from PIL import Image
 
 import time
@@ -55,6 +56,26 @@ def gpio_backend_name():
     if _rpi_gpio_ok:
         return "RPi.GPIO"
     return None
+
+
+class Bits(Enum):
+    """Which bit value means white in packed display bytes."""
+
+    NORMAL = auto()    # 1 = white, as Pillow has it
+    INVERTED = auto()  # 1 = black
+
+
+def image_to_bytes(image, bits=Bits.NORMAL):
+    """Pack an image into display bytes, one bit per pixel.
+
+    Rows run left to right from the highest bit and are padded to whole bytes,
+    e.g. 12 x 2 pixels give 4 bytes. Other modes are dithered to black and white.
+    """
+    buf = bytearray(image.convert('1').tobytes('raw'))
+    if bits is Bits.INVERTED:
+        for i in range(len(buf)):
+            buf[i] ^= 0xFF
+    return buf
 
 
 class SpiDev:

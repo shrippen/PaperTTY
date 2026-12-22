@@ -36,7 +36,7 @@ from abc import abstractmethod
 
 from PIL import Image
 
-from papertty.drivers.drivers_base import GPIO, WaveshareEPD
+from papertty.drivers.drivers_base import Bits, GPIO, WaveshareEPD, image_to_bytes
 
 # All classes in this module are untested AI-assisted ports.
 EXPERIMENTAL = True
@@ -118,11 +118,7 @@ class WaveshareBuffered(WaveshareEPD):
         """
         if self.frame_buffer is None:
             self.new_frame_buffer()
-        buf = bytearray(self.frame_buffer.tobytes('raw'))
-        if invert:
-            for i in range(len(buf)):
-                buf[i] ^= 0xFF
-        return buf
+        return image_to_bytes(self.frame_buffer, Bits.INVERTED if invert else Bits.NORMAL)
 
     def filled_bytes(self, value):
         return bytearray([value]) * self.buffer_size
@@ -1598,7 +1594,7 @@ class EPD4in01f(WaveshareUC81xx):
         if self.frame_buffer is None:
             self.new_frame_buffer()
         nibbles = self.NIBBLES
-        return bytearray().join([nibbles[b] for b in self.frame_buffer.tobytes('raw')])
+        return bytearray().join([nibbles[b] for b in image_to_bytes(self.frame_buffer)])
 
     def display_full(self):
         self.send_command(self.RESOLUTION_SETTING)

@@ -13,7 +13,7 @@
 #
 #     You should have received a copy of the GNU General Public License
 #     along with this program.  If not, see <https://www.gnu.org/licenses/>.
-from papertty.drivers.drivers_base import WaveshareEPD
+from papertty.drivers.drivers_base import WaveshareEPD, image_to_bytes
 
 
 class WavesharePartial(WaveshareEPD):
@@ -102,7 +102,6 @@ class WavesharePartial(WaveshareEPD):
             self.send_data(self.lut[i])
 
     def get_frame_buffer(self, image):
-        buf = [0x00] * int(self.width * self.height / 8)
         # Set buffer to value of Python Imaging Library image.
         # Image must be in mode 1.
         image_monocolor = image.convert('1')
@@ -111,13 +110,7 @@ class WavesharePartial(WaveshareEPD):
             raise ValueError('Image must be same dimensions as display \
                 ({0}x{1}).'.format(self.width, self.height))
 
-        pixels = image_monocolor.load()
-        for y in range(self.height):
-            for x in range(self.width):
-                # Set the bits for the column of pixels at the current position.
-                if pixels[x, y] != 0:
-                    buf[int((x + y * self.width) / 8)] |= 0x80 >> (x % 8)
-        return buf
+        return image_to_bytes(image_monocolor)
 
     # this differs with 2.13" but is the same for 1.54" and 2.9"
     def set_frame_memory(self, image, x, y):
@@ -140,17 +133,9 @@ class WavesharePartial(WaveshareEPD):
         self.set_memory_pointer(x, y)
         self.send_command(self.WRITE_RAM)
         # send the image data
-        pixels = image_monocolor.load()
-        byte_to_send = 0x00
-        for j in range(0, y_end - y + 1):
-            # 1 byte = 8 pixels, steps of i = 8
-            for i in range(0, x_end - x + 1):
-                # Set the bits for the column of pixels at the current position.
-                if pixels[i, j] != 0:
-                    byte_to_send |= 0x80 >> (i % 8)
-                if i % 8 == 7:
-                    self.send_data(byte_to_send)
-                    byte_to_send = 0x00
+        area = (0, 0, max(0, x_end - x + 1), max(0, y_end - y + 1))
+        for byte_to_send in image_to_bytes(image_monocolor.crop(area)):
+            self.send_data(byte_to_send)
 
     def clear_frame_memory(self, color):
         self.set_memory_area(0, 0, self.width - 1, self.height - 1)
@@ -247,19 +232,15 @@ class EPD2in13(WavesharePartial):
             y_end = y + image_height - 1
         self.set_memory_area(x, y, x_end, y_end)
         # send the image data
-        pixels = image_monocolor.load()
-        byte_to_send = 0x00
+        row_bytes = max(0, x_end - x + 1) // 8
+        area = (0, 0, row_bytes * 8, max(0, y_end - y + 1))
+        data = image_to_bytes(image_monocolor.crop(area))
         for j in range(y, y_end + 1):
             self.set_memory_pointer(x, j)
             self.send_command(self.WRITE_RAM)
-            # 1 byte = 8 pixels, steps of i = 8
-            for i in range(x, x_end + 1):
-                # Set the bits for the column of pixels at the current position.
-                if pixels[i - x, j - y] != 0:
-                    byte_to_send |= 0x80 >> (i % 8)
-                if i % 8 == 7:
-                    self.send_data(byte_to_send)
-                    byte_to_send = 0x00
+            start = (j - y) * row_bytes
+            for byte_to_send in data[start:start + row_bytes]:
+                self.send_data(byte_to_send)
 
 
 class EPD2in13v2(WavesharePartial):

@@ -85,10 +85,11 @@ structure is inherited.
   alone checks options, handles signals, runs the menu, reads the console and redraws
   (`AUDIT.md`, findings 7 and 10).
 - The loops for VNC and framebuffer are copies (`AUDIT.md`, finding 6).
-- Turning an image into display bytes is built eight times (`AUDIT.md`, finding 8).
+- The IT8951 driver packs image bytes itself; its controller expects them swapped in
+  pairs. All others use `image_to_bytes` in `drivers_base.py`.
 - The drivers stand in four families named after their history, each with its own base
   (`AUDIT.md`, finding 9). `drivers_extended.py` holds both chip families and their base
-  in one file of 1617 lines (`AUDIT.md`, finding 10).
+  in one file of 1613 lines (`AUDIT.md`, finding 10).
 - The text renderer holds the driver: it reads size and abilities from it and sends
   its images to it itself (not in `AUDIT.md`).
 - Options shared by commands are written out per command: font and size on `stdin` and
