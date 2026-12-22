@@ -164,7 +164,7 @@ class PaperTTY:
         """Format a string to a specified width and/or filter it"""
         buff = text
         if width:
-            buff = ''.join([r + '\n' for r in PaperTTY.split(buff, int(width))]).rstrip()
+            buff = '\n'.join('\n'.join(PaperTTY.split(line, int(width))) for line in buff.split('\n')).rstrip()
         if filter_fn:
             buff = [c for c in buff if filter_fn(c)]
         return buff
