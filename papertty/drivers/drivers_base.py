@@ -49,14 +49,6 @@ except RuntimeError as e:
     print(str(e))
 
 
-def gpio_backend_name():
-    if _gpiozero_ok:
-        return "gpiozero"
-    if _rpi_gpio_ok:
-        return "RPi.GPIO"
-    return None
-
-
 class SpiDev:
     """Thin wrapper around spidev for Waveshare / IT8951 transfers."""
 
@@ -301,12 +293,6 @@ class WaveshareEPD(DisplayDriver):
     DC_PIN = 25
     CS_PIN = 8
     BUSY_PIN = 24
-
-    # Some models implement rotation in their code
-    ROTATE_0 = 0x00
-    ROTATE_90 = 0x01
-    ROTATE_180 = 0x02
-    ROTATE_270 = 0x03
 
     # SPI methods
 

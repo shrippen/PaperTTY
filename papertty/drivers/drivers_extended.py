@@ -38,9 +38,6 @@ from PIL import Image
 
 from papertty.drivers.drivers_base import GPIO, WaveshareEPD
 
-# All classes in this module are untested AI-assisted ports.
-EXPERIMENTAL = True
-
 
 class WaveshareBuffered(WaveshareEPD):
     """EXPERIMENTAL common base for the panels in this module.
@@ -49,8 +46,6 @@ class WaveshareBuffered(WaveshareEPD):
     fast refresh) `display_partial`; everything to do with keeping track of the
     frame is handled here.
     """
-
-    experimental = True
 
     # BUSY pin level that means "the panel is busy"
     busy_value = 1

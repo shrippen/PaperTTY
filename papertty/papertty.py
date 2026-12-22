@@ -44,6 +44,8 @@ import click
 from PIL import Image, ImageChops, ImageDraw, ImageFont, ImageOps
 # for tidy driver list
 from collections import OrderedDict
+# for named options
+from enum import Enum
 # for VNC (optional extra: papertty[vnc])
 try:
     from vncdotool import api as vnc_api
@@ -54,6 +56,12 @@ from io import BytesIO
 
 # resource path
 RESOURCE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "resources")
+
+
+class Colors(Enum):
+    """Whether a shown picture keeps its colors; the value is the --invert flag"""
+    KEPT = False
+    INVERTED = True
 
 
 def font_text_size(font, text):
@@ -318,120 +326,85 @@ class PaperTTY:
         return ImageChops.logical_xor(image, mask)
 
     def showfb(self, fb_num, rotate=None, invert=False, sleep=1, full_interval=100):
-        """Render the framebuffer - basically a copy-paste of showvnc at this point"""
-        def _get_fb_info(fb_num):
-            config_dir = "/sys/class/graphics/fb%d/" % fb_num
-            size = None
-            bpp = None
+        """Show the framebuffer /dev/fb<fb_num>"""
+        self._show_pictures(self._fb_pictures(fb_num), rotate, Colors(invert), sleep, full_interval)
+
+    def showvnc(self, host, display, password=None, rotate=None, invert=False, sleep=1, full_interval=100):
+        """Show a VNC desktop"""
+        with vnc_api.connect(':'.join([host, display]), password=password) as client:
+            client.timeout = 30
+            pictures = self._vnc_pictures(client, host, display)
+            self._show_pictures(pictures, rotate, Colors(invert), sleep, full_interval)
+
+    @staticmethod
+    def _fb_pictures(fb_num):
+        """Read the framebuffer again and again; its size and depth may change"""
+        config_dir = "/sys/class/graphics/fb%d/" % fb_num
+        while True:
             with open(config_dir + "/virtual_size", "r") as f:
                 size = tuple([int(t) for t in f.read().strip().split(",")])
             with open(config_dir + "/bits_per_pixel", "r") as f:
                 bpp = int(f.read().strip())
-            return (size,bpp)
-
-        def _get_fb_img(fb_num):
-            size, bpp = _get_fb_info(fb_num)
             with open("/dev/fb%d" % fb_num, "rb") as f:
                 mode = "BGRX" if bpp == 32 else "BGR;16"
-                return Image.frombytes("RGB", size, f.read(), "raw", mode).convert("L")
+                picture = Image.frombytes("RGB", size, f.read(), "raw", mode).convert("L")
+            yield picture
 
-        previous_fb_img = None
-        diff_bbox = None
+    @staticmethod
+    def _vnc_pictures(client, host, display):
+        """Ask the server for its screen again and again; exit if it stops answering"""
+        while True:
+            try:
+                client.refreshScreen()
+            except TimeoutError:
+                print("Timeout to server {}:{}".format(host, display))
+                client.disconnect()
+                sys.exit(1)
+            yield client.screen
+
+    def _show_pictures(self, pictures, rotate, colors, sleep, full_interval):
+        """Draw what changes from one picture to the next, until the source ends"""
+        previous = None
         # number of updates; when it's 0, do a full refresh
         updates = 0
-        while True:
-            new_fb_img = _get_fb_img(fb_num)
-            # apply rotation if any
-            if rotate:
-                new_fb_img = new_fb_img.rotate(rotate, expand=True)
-            # apply invert
-            if invert:
-                new_fb_img = ImageOps.invert(new_fb_img)
-            # rescale image if needed
-            if new_fb_img.size != (self.driver.width, self.driver.height):
-                new_fb_img = new_fb_img.resize((self.driver.width, self.driver.height))
-            # if at least two frames have been processed, get a bounding box of their difference region
-            if new_fb_img and previous_fb_img:
-                diff_bbox = self.band(self.img_diff(new_fb_img, previous_fb_img))
-            # frames differ, so we should update the display
-            if diff_bbox:
-                # increment update counter
-                updates = (updates + 1) % full_interval
-                # if partial update is supported and it's not time for a full refresh,
-                # draw just the different region
-                if updates > 0 and (self.driver.supports_partial and self.partial):
-                    print("partial ({}): {}".format(updates, diff_bbox))
-                    self.driver.draw(diff_bbox[0], diff_bbox[1], new_fb_img.crop(diff_bbox))
-                # if partial update is not possible or desired, do a full refresh
-                else:
-                    print("full ({}): {}".format(updates, new_fb_img.size))
-                    old_partial = self.partial
-                    self.partial = False
-                    self.driver.draw(0, 0, new_fb_img)
-                    self.partial = old_partial
-            # otherwise this is the first frame, so run a full refresh to get things going
-            else:
-                if updates == 0:
-                    updates = (updates + 1) % full_interval
-                    print("initial ({}): {}".format(updates, new_fb_img.size))
-                    self.driver.draw(0, 0, new_fb_img)
-            previous_fb_img = new_fb_img.copy()
+        for picture in pictures:
+            picture = self._adapt_picture(picture, rotate, colors)
+            diff_bbox = self.band(self.img_diff(picture, previous)) if previous else None
+            updates = self._draw_picture(picture, diff_bbox, updates, full_interval)
+            previous = picture.copy()
             time.sleep(float(sleep))
 
+    def _adapt_picture(self, picture, rotate, colors):
+        """Rotate, invert and rescale a picture for the panel"""
+        if rotate:
+            picture = picture.rotate(rotate, expand=True)
+        if colors is Colors.INVERTED:
+            picture = ImageOps.invert(picture)
+        if picture.size != (self.driver.width, self.driver.height):
+            picture = picture.resize((self.driver.width, self.driver.height))
+        return picture
 
+    def _draw_picture(self, picture, diff_bbox, updates, full_interval):
+        """Draw the changed area or all of the picture; return the new update count"""
+        if diff_bbox:
+            updates = (updates + 1) % full_interval
+            # only the changed region, unless it's time for a full refresh
+            if updates > 0 and (self.driver.supports_partial and self.partial):
+                print("partial ({}): {}".format(updates, diff_bbox))
+                self.driver.draw(diff_bbox[0], diff_bbox[1], picture.crop(diff_bbox))
+                return updates
 
-    def showvnc(self, host, display, password=None, rotate=None, invert=False, sleep=1, full_interval=100):
-        if vnc_api is None:
-            raise click.UsageError(
-                "VNC support requires vncdotool. Install with: pip install 'papertty[vnc]'"
-            )
-        with vnc_api.connect(':'.join([host, display]), password=password) as client:
-            previous_vnc_image = None
-            diff_bbox = None
-            # number of updates; when it's 0, do a full refresh
-            updates = 0
-            client.timeout = 30
-            while True:
-                try:
-                    client.refreshScreen()
-                except TimeoutError:
-                    print("Timeout to server {}:{}".format(host, display))
-                    client.disconnect()
-                    sys.exit(1)
-                new_vnc_image = client.screen
-                # apply rotation if any
-                if rotate:
-                    new_vnc_image = new_vnc_image.rotate(rotate, expand=True)
-                # apply invert
-                if invert:
-                    new_vnc_image = ImageOps.invert(new_vnc_image)
-                # rescale image if needed
-                if new_vnc_image.size != (self.driver.width, self.driver.height):
-                    new_vnc_image = new_vnc_image.resize((self.driver.width, self.driver.height))
-                # if at least two frames have been processed, get a bounding box of their difference region
-                if new_vnc_image and previous_vnc_image:
-                    diff_bbox = self.band(self.img_diff(new_vnc_image, previous_vnc_image))
-                # frames differ, so we should update the display
-                if diff_bbox:
-                    # increment update counter
-                    updates = (updates + 1) % full_interval
-                    # if partial update is supported and it's not time for a full refresh,
-                    # draw just the different region
-                    if updates > 0 and (self.driver.supports_partial and self.partial):
-                        print("partial ({}): {}".format(updates, diff_bbox))
-                        self.driver.draw(diff_bbox[0], diff_bbox[1], new_vnc_image.crop(diff_bbox))
-                    # if partial update is not possible or desired, do a full refresh
-                    else:
-                        print("full ({}): {}".format(updates, new_vnc_image.size))
-                        self.driver.draw(0, 0, new_vnc_image)
-                # otherwise this is the first frame, so run a full refresh to get things going
-                else:
-                    if updates == 0:
-                        updates = (updates + 1) % full_interval
-                        print("initial ({}): {}".format(updates, new_vnc_image.size))
-                        self.driver.draw(0, 0, new_vnc_image)
-                previous_vnc_image = new_vnc_image.copy()
-                time.sleep(float(sleep))
+            print("full ({}): {}".format(updates, picture.size))
+            self.driver.draw(0, 0, picture)
+            return updates
+
+        # No difference: either unchanged, or the first picture, which is drawn
+        # whole. An unchanged one is drawn too if the count has just wrapped to 0.
+        if updates == 0:
+            updates = (updates + 1) % full_interval
+            print("initial ({}): {}".format(updates, picture.size))
+            self.driver.draw(0, 0, picture)
+        return updates
 
     def showtext(self, text, fill, cursor=None, portrait=False, flipx=False, flipy=False, oldimage=None, oldtext=None, oldcursor=None):
         """Draw a string on the screen"""
@@ -475,23 +448,7 @@ class PaperTTY:
                 image = image.transpose(Image.FLIP_LEFT_RIGHT)
             if flipy:
                 image = image.transpose(Image.FLIP_TOP_BOTTOM)
-            # find out which part changed and draw only that on the display
-            if oldimage and self.driver.supports_partial and self.partial:
-                # create a bounding box of the altered region and
-                # make the X coordinates divisible by 8
-                if self.driver.supports_1bpp and self.driver.enable_1bpp:
-                    xdiv = self.driver.align_1bpp_width
-                    ydiv = self.driver.align_1bpp_height
-                else:
-                    xdiv = 8
-                    ydiv = 1
-                diff_bbox = self.band(self.img_diff(image, oldimage), xdiv=xdiv, ydiv=ydiv)
-                # crop the altered region and draw it on the display
-                if diff_bbox:
-                    self.driver.draw(diff_bbox[0], diff_bbox[1], image.crop(diff_bbox))
-            else:
-                # if no previous image, draw the entire display
-                self.driver.draw(0, 0, image)
+            self.driver.draw(0, 0, image)
             return image
         else:
             self.error("Display not ready")
@@ -988,11 +945,6 @@ class PaperTTY:
             startIndex = chunk["firstChanged"]
             endIndex = chunk["lastChanged"]
 
-            #Don't bother checking lines where nothing has changed.
-            #This could be because the line is part of a block update.
-            #So it hasn't changed, but needs to be redrawn anyway.
-            if startIndex == endIndex:
-                pass
             if startIndex < smallestStartIndex or smallestStartIndex == -1:
                 smallestStartIndex = startIndex
             if endIndex > biggestEndIndex:

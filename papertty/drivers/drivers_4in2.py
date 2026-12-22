@@ -134,13 +134,6 @@ class EPD4in2(WavesharePartial, EPD4in2const):
         self.set_setting(self.W2B_LUT, self.PARTIAL_LUT_WB1)
         self.set_setting(self.B2B_LUT, self.PARTIAL_LUT_BB1)
 
-    def gray_set_lut(self):
-        self.set_setting(self.VCOM_LUT, self.GRAY_LUT_VCOM)
-        self.set_setting(self.W2W_LUT, self.GRAY_LUT_WW)
-        self.set_setting(self.B2W_LUT, self.GRAY_LUT_BW)
-        self.set_setting(self.W2B_LUT, self.GRAY_LUT_WB)
-        self.set_setting(self.B2B_LUT, self.GRAY_LUT_BB)
-
     def init_bw(self):
         self.reset()
         self.set_setting(self.POWER_SETTING, [0x03, 0x00, 0x2b, 0x2b])
@@ -158,33 +151,13 @@ class EPD4in2(WavesharePartial, EPD4in2const):
         self.set_setting(self.VCOM_AND_DATA_INTERVAL_SETTING, [0x97])
         self.full_set_lut()
 
-    def init_gray(self):
-        self.reset()
-        self.set_setting(self.POWER_SETTING, [0x03, 0x00, 0x2b, 0x2b, 0x13])
-        self.set_setting(self.BOOSTER_SOFT_START, [0x17, 0x17, 0x17])
-        self.send_command(self.POWER_ON)
-        self.wait_until_idle()
-        # kw-3f  kwr-2f  bwrotp 0f  bwotp 1f
-        self.set_setting(self.PANEL_SETTING, [0x3f])
-        # 3a 100hz   29 150hz 39 200hz	31 171hz
-        self.set_setting(self.PLL_CONTROL, [0x3c])
-        self.set_resolution()
-        self.set_setting(self.VCM_DC_SETTING, [0x12])
-        # wbmode:vbdf 17|d7 vbdw 97 vbdb 57
-        # wbrmode:vbdf f7 vbdw 77 vbdb 37 vbdr b7
-        self.set_setting(self.VCOM_AND_DATA_INTERVAL_SETTING, [0x97])
-
-    def init(self, partial=True, gray=False, **kwargs):
+    def init(self, partial=True, **kwargs):
         self.partial_refresh = partial
-        self.gray = gray
 
         if self.epd_init() != 0:
             return -1
 
-        if self.gray:
-            self.init_gray()
-        else:
-            self.init_bw()
+        self.init_bw()
 
     def clear(self):
         """Full refresh of the display"""
@@ -282,22 +255,6 @@ class EPD4in2(WavesharePartial, EPD4in2const):
         self.send_command(self.POWER_OFF)
         self.wait_until_idle()
         self.set_setting(self.DEEP_SLEEP, [0xa5])
-
-    def frame_buffer_to_image(self):
-        """Returns self.frame_buffer as a PIL.Image"""
-
-        im = Image.new('1', (self.width, self.height), "white")
-        pi = im.load()
-
-        for j in range(self.height):
-            idxj = j * self.width // 8
-            for i in range(self.width):
-                idiv, irem = divmod(i, 8)
-                mask = 0b10000000 >> irem
-                idxi = idiv
-                pi[i, j] = self.frame_buffer[idxi + idxj] & mask
-
-        return im
 
     def set_frame_buffer(self, x, y, image):
         """Updates self.frame_buffer with image at (x, y)"""
