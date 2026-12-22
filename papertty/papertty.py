@@ -1184,11 +1184,18 @@ def display_image(driver, image, stretch=False, no_resize=False, fill_color="whi
     return output_image
 
 
+def check_vcom(ctx, param, vcom):
+    """Refuse a VCOM that is not positive, wherever the option is given"""
+    if vcom is not None and vcom <= 0:
+        raise click.BadParameter("must be positive (eg. for -1.46V, set --vcom 1460)")
+    return vcom
+
+
 @click.group()
 @click.option('--driver', default=None, help='Select display driver')
 @click.option('--nopartial', is_flag=True, default=False, help="Don't use partial updates even if display supports it")
 @click.option('--encoding', default='latin_1', help='Encoding to use for the buffer', show_default=True)
-@click.option('--vcom', default=None, help='IT8951 VCOM as positive value x 1000 (eg. 1460 = -1.46V)')
+@click.option('--vcom', default=None, type=int, callback=check_vcom, help='IT8951 VCOM as positive value x 1000 (eg. 1460 = -1.46V)')
 @click.pass_context
 def cli(ctx, driver, nopartial, encoding, vcom):
     """Display stdin or TTY on a Waveshare e-Paper display"""
@@ -1202,10 +1209,6 @@ def cli(ctx, driver, nopartial, encoding, vcom):
             PaperTTY.error('Invalid driver selection, choose from:\n{}'.format(get_driver_list()))
         kwargs = dict(driver=matched_drivers[0], partial=not nopartial, encoding=encoding)
         if vcom is not None:
-            vcom = int(vcom)
-            if vcom <= 0:
-                PaperTTY.error(
-                    "VCOM should be a positive number (eg. For -1.46V, set --vcom 1460)")
             kwargs['vcom'] = vcom
         ctx.obj = Settings(**kwargs)
     pass
@@ -1341,7 +1344,7 @@ def fb(settings, fb_num, rotate, invert, sleep, fullevery):
 @click.option('--autofit', is_flag=True, default=False, help='Autofit terminal size to font size', show_default=True)
 @click.option('--attributes', is_flag=True, default=False, help='Use attributes', show_default=True)
 @click.option('--interactive', is_flag=True, default=False, help='Interactive mode')
-@click.option('--vcom', default=None, help='VCOM as positive value x 1000. eg. 1460 = -1.46V')
+@click.option('--vcom', default=None, type=int, callback=check_vcom, help='VCOM as positive value x 1000. eg. 1460 = -1.46V')
 @click.option('--disable_a2', is_flag=True, default=False, help='Disable fast A2 panel refresh for black and white images')
 @click.option('--disable_1bpp', is_flag=True, default=False, help='Disable fast 1bpp mode')
 @click.option('--mhz', default=None, help='Set SPI speed in MHz')
@@ -1362,9 +1365,6 @@ def terminal(settings, vcsa, font, fontsize, noclear, nocursor, cursor, sleep, t
         settings.args['cursor'] = None
 
     if vcom:
-        vcom = int(vcom)
-        if vcom <= 0:
-            print("VCOM should be a positive number. It will be converted automatically. eg. For a value of -1.46V, set VCOM to 1460")
         settings.args['vcom'] = vcom
     
     settings.args['enable_a2'] = not disable_a2
