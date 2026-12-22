@@ -31,12 +31,16 @@ The script is a copy of Kante's `tools/release-notes.sh`: change it only there, 
 #### Note
 - **Breaking:** `terminal --attributes` is gone. The option never did anything: leave it out.
 - **Breaking:** `terminal` has no `--vcom` of its own any more. Give it before the command: `papertty --driver IT8951 --vcom 1460 terminal` instead of `papertty --driver IT8951 terminal --vcom 1460`.
+- **Breaking:** `terminal --mhz 0` is refused. Leave `--mhz` out for the default speed.
+- **Breaking:** `papertty/resources/start.sh` is a template the installers fill in and no longer runs by itself, nor reads `PAPERTTTY_DRIVER` and the like. Run an installer, or call `papertty` directly.
 
 ### Deutsch
 
 #### Hinweis
 - **Bruch:** `terminal --attributes` entfällt. Die Option tat nie etwas: einfach weglassen.
 - **Bruch:** `terminal` hat kein eigenes `--vcom` mehr. Es gehört vor den Befehl: `papertty --driver IT8951 --vcom 1460 terminal` statt `papertty --driver IT8951 terminal --vcom 1460`.
+- **Bruch:** `terminal --mhz 0` wird abgelehnt. Für die Standardgeschwindigkeit `--mhz` weglassen.
+- **Bruch:** `papertty/resources/start.sh` ist eine Vorlage, die die Installer ausfüllen. Es läuft nicht mehr für sich und liest `PAPERTTTY_DRIVER` und Ähnliches nicht mehr. Einen Installer nutzen oder `papertty` direkt aufrufen.
 
 ## [1.0.0] — 2026-09-10
 

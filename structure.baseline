@@ -6,7 +6,7 @@ papertty/drivers/driver_it8951.py	init	length=111
 papertty/drivers/driver_it8951.py	pack_1bpp	ccn=17
 papertty/drivers/drivers_color.py	get_frame_buffer	ccn=26
 papertty/drivers/drivers_extended.py	-	lines=1608
-papertty/papertty.py	-	lines=1490
+papertty/papertty.py	-	lines=1483
 papertty/papertty.py	partialdraw_get_indexes_from_chunks	ccn=17
 papertty/papertty.py	partialdraw_get_lines_to_draw	length=115 nesting=5
 papertty/papertty.py	partialdraw_showtext	length=109

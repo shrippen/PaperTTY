@@ -121,6 +121,13 @@ def check_fb(fb_num):
             param_hint="'--fb-num'")
 
 
+def vcom(ctx, param, value):
+    """Refuse a VCOM that is not positive"""
+    if value is not None and value <= 0:
+        raise click.BadParameter("must be positive (eg. for -1.46V, set --vcom 1460)")
+    return value
+
+
 def moved_vcom(ctx, param, value):
     """Name the place of --vcom to callers that still give it after the command"""
     if value is not None:

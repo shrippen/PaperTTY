@@ -1141,18 +1141,11 @@ def display_image(driver, image, stretch=False, no_resize=False, fill_color="whi
     return output_image
 
 
-def check_vcom(ctx, param, vcom):
-    """Refuse a VCOM that is not positive"""
-    if vcom is not None and vcom <= 0:
-        raise click.BadParameter("must be positive (eg. for -1.46V, set --vcom 1460)")
-    return vcom
-
-
 @click.group()
 @click.option('--driver', default=None, help='Select display driver')
 @click.option('--nopartial', is_flag=True, default=False, help="Don't use partial updates even if display supports it")
 @click.option('--encoding', default='latin_1', callback=options.encoding, help='Encoding to use for the buffer', show_default=True)
-@click.option('--vcom', default=None, type=int, callback=check_vcom, help='IT8951 VCOM as positive value x 1000 (eg. 1460 = -1.46V)')
+@click.option('--vcom', default=None, type=int, callback=options.vcom, help='IT8951 VCOM as positive value x 1000 (eg. 1460 = -1.46V)')
 @click.pass_context
 def cli(ctx, driver, nopartial, encoding, vcom):
     """Display stdin or TTY on a Waveshare e-Paper display"""
