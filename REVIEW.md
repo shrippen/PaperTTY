@@ -2,8 +2,8 @@
 
 Every PR is reviewed before it is merged (`RULES.md`). The reviewer knows nothing of the
 session that wrote the change: it gets the PR's intent, its diff, the repository and this
-file. The owner does not read code; this review is the second reader. There is no CI and no
-PR-Agent: the reviewer is the only automatic check besides `tools/structure-check.py`.
+file. The owner does not read code; this review is the second reader. There is no PR-Agent;
+the CI (`.github/workflows/ci.yml`) runs the tests without a panel and `tools/structure-check.py`.
 
 ## What failure looks like here
 
