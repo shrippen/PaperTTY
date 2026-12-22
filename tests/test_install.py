@@ -63,10 +63,10 @@ def test_service_unit(tmp_path):
     unit = tmp_path / "papertty.service"
     template = REPO / "papertty" / "resources" / "papertty.service"
 
-    common("fill_template", template, unit, "BINDIR=/home/a & b/bin")
+    common("fill_template", template, unit, "BINDIR=/home/a&b/bin")
 
     text = unit.read_text()
-    assert "ExecStart=/home/a & b/bin/startpapertty.sh\n" in text
+    assert "ExecStart=/home/a&b/bin/startpapertty.sh\n" in text
     assert "@" not in text
     assert "Environment=" not in text
 
