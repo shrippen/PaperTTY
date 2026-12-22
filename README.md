@@ -58,6 +58,7 @@ Typical HAT wiring (BCM): RST 17, DC 25, CS 8, BUSY 24, SPI0. Enable SPI (`raspi
 | [`install/cli.sh`](install/cli.sh) | **Raspberry Pi OS Lite** — SPI, optional console autologin, fonts, panel/GPIO prompts, systemd **or** crontab |
 | [`install/gui.sh`](install/gui.sh) | **Raspberry Pi OS desktop** — XFCE autologin, tty1 or tmux |
 | [`install/simple.sh`](install/simple.sh) | Venv only — no boot/SPI changes |
+| [`install/uninstall.sh`](install/uninstall.sh) | Undo the installers; after a one-liner: `bash ~/.local/share/papertty/src/install/uninstall.sh` |
 
 Paths (papertty-init compatible):
 
@@ -65,6 +66,8 @@ Paths (papertty-init compatible):
 - Fonts: `~/.local/share/fonts/papertty-init/`
 - Venv: `~/.local/share/papertty/venv`
 - Source clone (curl installers): `~/.local/share/papertty/src`
+
+`bash install/uninstall.sh` asks once, then removes the systemd unit, the `startpapertty.sh` crontab lines, the autostart entries, the start scripts, the fonts and `~/.local/share/papertty`. It does not revert SPI, boot/login, splash, screen blanking or locker, lightdm autologin or apt packages; it lists what to check.
 
 ### One-liners (no prior clone)
 
