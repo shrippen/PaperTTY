@@ -16,7 +16,7 @@
 
 from abc import abstractmethod
 
-from papertty.drivers.drivers_base import WaveshareEPD
+from papertty.drivers.drivers_base import GPIO, WaveshareEPD
 
 
 class WaveshareFull(WaveshareEPD):
@@ -708,9 +708,6 @@ class EPD7in5v2(WaveshareFull):
         e.g. significantly different delay times:
         https://github.com/waveshare/e-Paper/blob/702def06bcb75983c98b0f9d25d43c552c248eb0/RaspberryPi%26JetsonNano/python/lib/waveshare_epd/epd1in54c.py#L46-L52
         """
-        # Deliberately importing here to achieve same fail-on-use import behaviour as in `drivers_base.py`
-        import RPi.GPIO as GPIO
-
         self.digital_write(self.RST_PIN, GPIO.HIGH)
         self.delay_ms(200)
         self.digital_write(self.RST_PIN, GPIO.LOW)

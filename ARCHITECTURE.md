@@ -92,9 +92,6 @@ structure is inherited.
   its images to it itself (not in `AUDIT.md`).
 - Options shared by commands are written out per command: font and size on `stdin` and
   `terminal`, rotation on `image`, `vnc` and `fb` (not in `AUDIT.md`).
-- One driver (`EPD7in5v2`) imports the GPIO library directly instead of using the access
-  in `drivers_base.py`, and fails where that library is not installed (not in
-  `AUDIT.md`; a bug).
 - The list of displays stands twice, in the program and in `install/common.sh`
   (not in `AUDIT.md`).
 - The VCOM voltage can be set in two places with different checks (`AUDIT.md`,
