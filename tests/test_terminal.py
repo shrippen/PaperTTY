@@ -63,6 +63,20 @@ def test_menu_full_refresh(driver, fake_hardware, console, calls, tmp_path, monk
     assert calls[-1] == "draw"
 
 
+def test_it8951_waits_before_restart(fake_hardware, monkeypatch):
+    """A reset cuts off a running refresh: a second init() lets it finish first."""
+    driver = get_drivers()["IT8951"]["class"]()
+    driver.init()
+    log = []
+    monkeypatch.setattr(driver, "wait_for_display_ready", lambda: log.append("wait"))
+    monkeypatch.setattr(drivers_base.GPIO, "output",
+                        lambda pin, value: pin == driver.RST_PIN and log.append("reset"))
+
+    driver.init()
+
+    assert log[:2] == ["wait", "reset"]
+
+
 def test_pins_set_up_twice(monkeypatch):
     """gpiozero refuses a pin that is still open: a second init() must free it first."""
     monkeypatch.setattr(Device, "pin_factory", MockFactory())
