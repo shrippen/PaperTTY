@@ -516,9 +516,9 @@ class PaperTTY:
         driverHeight = self.driver.height if portrait else self.driver.width
         driverWidth = self.driver.width if portrait else self.driver.height
         
-        #First, run through each row and build a list of strings to potentially draw
-        changedLines = self.partialdraw_get_changed_lines(cursor, oldcursor, oldlines, newlines)
-
+        #List the strings to potentially draw, by default (e.g. stdin) for the rows that fit
+        rows = self.rows or driverHeight // height
+        changedLines = self.partialdraw_get_changed_lines(cursor, oldcursor, oldlines, newlines, rows)
 
         #If this panel doesn't support multiple draws in a single refresh, then we
         #are probably better off merging the individual lines of text into a single
@@ -615,7 +615,7 @@ class PaperTTY:
 
         return oldimage
     
-    def partialdraw_get_changed_lines(self, cursor, oldcursor, oldlines, newlines):
+    def partialdraw_get_changed_lines(self, cursor, oldcursor, oldlines, newlines, rows):
 
         """This function compares two strings arrays, oldlines and newlines, and
             figures out which lines of text in those arrays are different.
@@ -625,7 +625,7 @@ class PaperTTY:
         #List of lines of text which have changed
         changedLines = []
 
-        for i in range(self.rows):
+        for i in range(rows):
             
             newval = newlines[i] if i < len(newlines) else ''
             oldval = oldlines[i] if i < len(oldlines) else ''
@@ -794,9 +794,9 @@ class PaperTTY:
                 #not the top.
                 offset_y = driverHeight % self.font_height
                 
-                #We want to count backwards from 1 row BEFORE self.rows, since that's
+                #We want to count backwards from the last row, since that's
                 #the maximum index we would actually draw at when counting forwards.
-                maxRowIndex = self.rows - 1
+                maxRowIndex = len(changedLines) - 1
 
                 y = (maxRowIndex - i) * height
                 y += offset_y
