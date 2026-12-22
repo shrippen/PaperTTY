@@ -1325,7 +1325,6 @@ def fb(settings, fb_num, rotate, invert, sleep, fullevery):
 @click.option('--scrub', 'apply_scrub', is_flag=True, default=False, help='Apply scrub when starting up',
               show_default=True)
 @click.option('--autofit', is_flag=True, default=False, help='Autofit terminal size to font size', show_default=True)
-@click.option('--attributes', is_flag=True, default=False, help='Use attributes', show_default=True)
 @click.option('--interactive', is_flag=True, default=False, help='Interactive mode')
 @click.option('--vcom', default=None, type=int, callback=check_vcom, help='VCOM as positive value x 1000. eg. 1460 = -1.46V')
 @click.option('--disable_a2', is_flag=True, default=False, help='Disable fast A2 panel refresh for black and white images')
@@ -1333,7 +1332,7 @@ def fb(settings, fb_num, rotate, invert, sleep, fullevery):
 @click.option('--mhz', default=None, callback=options.mhz, help='Set SPI speed in MHz')
 @click.pass_obj
 def terminal(settings, vcsa, font, fontsize, noclear, nocursor, cursor, sleep, ttyrows, ttycols, portrait, flipx, flipy,
-             spacing, apply_scrub, autofit, attributes, interactive, vcom, disable_a2, disable_1bpp, mhz):
+             spacing, apply_scrub, autofit, interactive, vcom, disable_a2, disable_1bpp, mhz):
     """Display virtual console on an e-Paper display, exit with Ctrl-C."""
     settings.args['font'] = font
     settings.args['fontsize'] = fontsize

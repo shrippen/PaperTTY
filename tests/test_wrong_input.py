@@ -72,6 +72,7 @@ def assert_refused(result, words):
     (["terminal", "--rows", "-1", "--cols", "80"], ["--rows", "65535"]),
     (["terminal", "--rows", "24"], ["--rows", "--cols"]),
     (["terminal", "--spacing", "x"], ["--spacing", "auto"]),
+    (["terminal", "--attributes"], ["--attributes"]),
     (["terminal", "--sleep", "-1"], ["--sleep", "0 or more"]),
     (["terminal", "--sleep", "nan"], ["--sleep", "0 or more"]),
     (["terminal", "--font", ""], ["--font", "path"]),

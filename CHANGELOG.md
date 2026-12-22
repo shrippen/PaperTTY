@@ -24,6 +24,18 @@ Release steps, in this order:
 The script is a copy of Kante's `tools/release-notes.sh`: change it only there, sync with
 `../Kante/tools/sync-release-notes.sh "$PWD"`.
 
+## [Unreleased]
+
+### English
+
+#### Note
+- **Breaking:** `terminal --attributes` is gone. The option never did anything: leave it out.
+
+### Deutsch
+
+#### Hinweis
+- **Bruch:** `terminal --attributes` entfällt. Die Option tat nie etwas: einfach weglassen.
+
 ## [1.0.0] — 2026-09-10
 
 ### English
