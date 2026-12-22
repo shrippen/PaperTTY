@@ -86,7 +86,7 @@ structure is inherited.
   (`AUDIT.md`, findings 7 and 10).
 - The loops for VNC and framebuffer are copies (`AUDIT.md`, finding 6).
 - The IT8951 driver packs image bytes itself; its controller expects them swapped in
-  pairs. All others use `image_to_bytes` in `drivers_base.py`.
+  pairs. All others with one bit per pixel use `image_to_bytes` in `drivers_base.py`.
 - The drivers stand in four families named after their history, each with its own base
   (`AUDIT.md`, finding 9). `drivers_extended.py` holds both chip families and their base
   in one file of 1613 lines (`AUDIT.md`, finding 10).

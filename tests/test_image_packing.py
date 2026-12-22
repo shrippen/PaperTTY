@@ -105,6 +105,24 @@ def test_region_into_buffer(mode):
         assert new.frame_buffer == old.frame_buffer
 
 
+def test_region_over_the_edge():
+    """A part beyond the panel is cut off."""
+    driver = drivers_4in2.EPD4in2()
+    driver.frame_buffer = [0xFF] * len(driver.frame_buffer)
+
+    driver.set_frame_buffer(392, 299, Image.new("1", (16, 2), 0))
+
+    assert driver.frame_buffer == [0xFF] * (len(driver.frame_buffer) - 1) + [0x00]
+
+
+@pytest.mark.parametrize("color, sent", [("black", 0x00), ("white", 0xFF)])
+def test_epd3in7_color_image(color, sent):
+    """The image and vnc commands also hand over color images."""
+    driver = drivers_full.EPD3in7()
+
+    assert driver.pack_image(Image.new("RGB", (16, 2), color)) == [sent] * 4
+
+
 @pytest.mark.parametrize("mode", ["1", "L"])
 @pytest.mark.parametrize("size", PANEL_SIZES)
 def test_epd3in7(size, mode):
