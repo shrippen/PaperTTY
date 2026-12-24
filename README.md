@@ -48,6 +48,8 @@ Per-panel notes: [GitHub Wiki](https://github.com/shrippen/PaperTTY/wiki) (also 
 | `IT8951` | HD IT8951 boards (6″, 7.8″, 9.7″, 10.3″, …); needs `--vcom` |
 
 For IT8951, set **`--vcom`** from the FPC sticker (e.g. `-1.45V` → `--vcom 1450`).
+`terminal --mhz` sets its SPI speed; `numpy` (extra `[numpy]`) speeds up 1bpp packing.
+Verified on hardware: IT8951 (1872×1404) on a Pi Zero 2 W.
 
 Typical HAT wiring (BCM): RST 17, DC 25, CS 8, BUSY 24, SPI0. Enable SPI (`raspi-config`). For IT8951, also add `dtoverlay=spi0-0cs` to `/boot/firmware/config.txt` so GPIO 8 (CS) is free for manual control.
 
